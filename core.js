@@ -52,7 +52,36 @@
     { tour: 2, name: 'Vancouver', country: 'Canada', hue: '#d62839', mech: { fam: ['sum', 'diff', 'prod', 'mult', 'double'], two: 1, timer: 1, locks: 1, lean: 1 }, intro: 'Everything you have learned, all mixed up.' },
     { tour: 2, name: 'Ushuaia', country: 'Argentina', hue: '#7fb7be', mech: { fam: ['diff', 'prod', 'mult', 'double'], timer: 1, locks: 2, lean: 2 }, intro: 'The end of the world. The ultimate maths master test.' }
   ];
-  const TOUR1 = 15;
+  const TOUR1 = 15, FIXED = CHAPTERS.length; // 30 hand-made cities, then the endless tour
+
+  // ---------- Endless tour: a new city forever ----------
+  const PLACES = ('Vienna|Austria,Prague|Czechia,Budapest|Hungary,Kraków|Poland,Venice|Italy,Barcelona|Spain,Seville|Spain,Amsterdam|Netherlands,' +
+    'Copenhagen|Denmark,Stockholm|Sweden,Helsinki|Finland,Tallinn|Estonia,Edinburgh|Scotland,Lapland|Finland,Santorini|Greece,Dubrovnik|Croatia,' +
+    'Valletta|Malta,Tbilisi|Georgia,Samarkand|Uzbekistan,Muscat|Oman,Jaipur|India,Kyoto|Japan,Shanghai|China,Hong Kong|China,Singapore|Singapore,' +
+    'Bali|Indonesia,Manila|Philippines,Ulaanbaatar|Mongolia,Queenstown|New Zealand,Fiji|Fiji,Tahiti|French Polynesia,Galápagos|Ecuador,' +
+    'Cusco|Peru,Cartagena|Colombia,Buenos Aires|Argentina,Santiago|Chile,Patagonia|Chile,Québec|Canada,Chicago|USA,New Orleans|USA,' +
+    'San Francisco|USA,Anchorage|USA,Nairobi|Kenya,Victoria Falls|Zambia,Madagascar|Madagascar,Seychelles|Seychelles,Accra|Ghana,Dakar|Senegal,' +
+    'Tunis|Tunisia,Luxor|Egypt,Timbuktu|Mali,Nuuk|Greenland,Svalbard|Norway,Bergen|Norway,Lucerne|Switzerland,Bruges|Belgium,Porto|Portugal,' +
+    'Marseille|France,Kotor|Montenegro,Cappadocia|Türkiye,Kandy|Sri Lanka,Luang Prabang|Laos,Siem Reap|Cambodia,Busan|South Korea,Taipei|Taiwan,' +
+    'Perth|Australia,Darwin|Australia,Hobart|Australia,Cancún|Mexico,Panama City|Panama,Montevideo|Uruguay,La Paz|Bolivia,Bermuda|Bermuda').split(',');
+  const HUES = ['#e8553d', '#2a9d8f', '#d9822b', '#3d5a80', '#06a77d', '#bc4b51', '#118ab2', '#c9a227', '#577590', '#e76f51', '#4ea8de', '#d62839'];
+  const ALL_FAMS = ['sum', 'diff', 'prod', 'mult', 'double'];
+  function chapterDef(ch) {
+    if (ch < FIXED) return CHAPTERS[ch];
+    const n = ch - FIXED, rng = mulberry32(hashStr('exp:' + n));
+    const lap = Math.floor(n / PLACES.length), pl = PLACES[n % PLACES.length].split('|');
+    const rest = n % 5 === 4;                       // every 5th expedition is a breather
+    const fam = ALL_FAMS.filter(() => rng() < 0.5);
+    // always include one family with plenty of pairs, so no stop is a dead end
+    if (!fam.some(f => f === 'sum' || f === 'diff' || f === 'mult')) fam.push(['sum', 'diff', 'mult'][Math.floor(rng() * 3)]);
+    const mech = { fam, two: !rest && rng() < 0.45 ? 1 : 0, timer: !rest && rng() < 0.45 ? 1 : 0,
+      locks: rest ? 0 : (rng() < 0.35 ? 2 : rng() < 0.6 ? 1 : 0), lean: rest ? 0 : 1 + (rng() < 0.4 ? 1 : 0) };
+    const bits = [];
+    if (mech.two) bits.push('two rules at once'); if (mech.timer) bits.push('a ticking clock');
+    if (mech.locks) bits.push(mech.locks === 2 ? 'heavy padlocks' : 'padlocks'); if (mech.lean === 2) bits.push('very few extra rows');
+    return { tour: 3, exp: n + 1, name: pl[0] + (lap ? ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(lap - 1, 4)] : ''), country: pl[1], hue: HUES[n % HUES.length], mech,
+      intro: rest ? 'A breather stop: no clock, no padlocks. Collect the stamp!' : 'Expedition ' + (n + 1) + ': ' + (bits.length ? bits.join(', ') : 'mixed maths rules') + '.' };
+  }
 
   // ---------- Maths rules ----------
   // A pair always matches if the numbers are equal; otherwise it must satisfy one of the level's rules.
@@ -68,7 +97,7 @@
   function rulesLabel(rules) { return '= or ' + rules.map(r => RULES[r.t].label(r)).join(' or '); }
   function ruleExamples(rules) {
     const out = [];
-    for (let a = 1; a <= 9; a++) for (let b = a + 1; b <= 9; b++) if (rules.some(r => ruleOk(r, a, b))) out.push(a + ' & ' + b);
+    for (let a = 1; a <= 9; a++) for (let b = a + 1; b <= 9; b++) if (rules.some(r => ruleOk(r, a, b))) out.push(a + '\u00a0&\u00a0' + b);
     return out;
   }
   function pickRules(m, ch, lv, t) {
@@ -95,10 +124,11 @@
   const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'rows', 'gems', 'score', 'boss'];
 
   function levelConfig(ch, lv) {
-    const C = CHAPTERS[ch], m = C.mech;
+    const C = chapterDef(ch), m = C.mech;
     const tour = C.tour || 1;
     const k = (tour === 2 ? ch - TOUR1 : ch) * LEVELS_PER_CHAPTER + lv; // 0..149 within the tour
-    const t = tour === 2 ? 0.3 + 0.7 * k / 149 : k / 149;              // Tour II starts harder
+    // Tour II starts harder; the endless tour sits near the top and creeps up slowly
+    const t = tour === 3 ? Math.min(0.9, 0.5 + 0.004 * C.exp + 0.01 * lv) : tour === 2 ? 0.3 + 0.7 * k / 149 : k / 149;
     const d = Math.round(t * 149);
     let adds = Math.max(2, 5 - Math.floor(d / 40) - (m.lean || 0));
     const kind = (ch === 0 && lv === 1) ? 'gems' : PATTERN[lv];
@@ -115,7 +145,7 @@
     if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
     return {
       id: ch + '-' + lv, chapter: ch, level: lv, tour, title: C.name + ' ' + (lv + 1),
-      seed: hashStr('tour:' + ch + ':' + lv), rows: 4, target, rules, adds,
+      seed: hashStr('tour:' + ch + ':' + lv), rows: 4, exp: C.exp, target, rules, adds,
       locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
       timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
       goals, boss: kind === 'boss', hints: 3
@@ -297,6 +327,6 @@
   Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };
   Board.prototype.gemsOnBoard = function () { return this.cells.filter(x => x.g && !x.c).length; };
 
-  const api = { COLS, CHAPTERS, TOUR1, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
+  const api = { COLS, CHAPTERS, TOUR1, FIXED, chapterDef, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tenfold = api;
 })(this);

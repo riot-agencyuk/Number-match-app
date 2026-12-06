@@ -115,6 +115,17 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .trophies{display:flex;gap:10px;justify-content:center;margin:18px 16px;flex-wrap:wrap}
 .trophy{padding:8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:800;color:var(--mut)}
 .trophy.won{background:var(--sun);color:#3b2a00;border-color:var(--sun)}
+.passport .stamp{transform:rotate(var(--r))}
+.tabs{display:flex;gap:8px;margin:0 16px 8px}.tab{flex:1;min-height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:800}
+.tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.lbsub{margin:8px 16px;color:var(--mut);font-size:14px}
+.lb{list-style:none;margin:8px 16px 24px;padding:0;display:grid;gap:8px}
+.lb li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;font-weight:800}
+.lb li.me{border-color:var(--coral);border-width:2px}
+.lb .rk{font-family:Fredoka;font-size:22px;width:32px;text-align:center;color:var(--teal)}
+.lb li:nth-child(1) .rk{color:#d4a017}.lb li:nth-child(2) .rk{color:#8d99a6}.lb li:nth-child(3) .rk{color:#b87333}
+.lb .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .pt{font-family:Fredoka;font-size:20px}
+.lb li.lbmsg{font-weight:600;color:var(--mut);display:block}
 .set{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);text-align:left;width:100%;min-height:48px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>

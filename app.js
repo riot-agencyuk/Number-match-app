@@ -5,7 +5,7 @@
   const KEY = 'tenfold.v1';
 
   // ---------- saved progress (this browser only) ----------
-  let S = { stars: {}, daily: {}, best: 0, sound: true, vibe: true, seen: {} };
+  let S = { stars: {}, daily: {}, best: 0, sound: true, vibe: true, seen: {}, fails: {}, lb: {} };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -14,12 +14,14 @@
   const today = () => ymd(new Date());
   const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
   const starStr = n => '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat(3 - n);
-  const NCH = T.CHAPTERS.length, NLV = T.LEVELS_PER_CHAPTER;
+  const NLV = T.LEVELS_PER_CHAPTER, FIXED = T.FIXED, CH = c => T.chapterDef(c);
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const bossDone = c => !!S.stars[c + '-' + (NLV - 1)];
   const lvUnlocked = (c, l) => (c === 0 && l === 0) || (l > 0 ? !!S.stars[c + '-' + (l - 1)] : !!S.stars[(c - 1) + '-' + (NLV - 1)]);
   const chStars = c => { let n = 0; for (let l = 0; l < NLV; l++) n += S.stars[c + '-' + l] || 0; return n; };
   function nextLevel() {
-    for (let c = 0; c < NCH; c++) for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) return [c, l];
-    return [NCH - 1, NLV - 1];
+    for (let c = 0; c < 100000; c++) for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) return [c, l];
+    return [0, 0];
   }
   function streak() {
     const d = new Date(); let n = 0;
@@ -90,8 +92,9 @@
   // ---------- home ----------
   function home() {
     stopGame();
-    const [nc, nl] = nextLevel(), C = T.CHAPTERS[nc], td = today();
+    const [nc, nl] = nextLevel(), C = CH(nc), td = today();
     const T1 = T.TOUR1, inT2 = nc >= T1, stopN = inT2 ? nc - T1 + 1 : nc + 1;
+    const tourName = C.tour === 3 ? 'Expedition ' + C.exp : (inT2 ? 'World Tour II' : 'World tour') + ' · stop ' + stopN + ' of ' + T1;
     const stampsAll = T.CHAPTERS.map((c, i) => {
       const open = lvUnlocked(i, 0);
       return '<button class="stamp' + (open ? '' : ' locked') + '" style="--h:' + c.hue + '" data-ch="' + i + '"' + (open ? '' : ' disabled') + '>' +
@@ -102,25 +105,30 @@
     app.innerHTML =
       '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
-      '<section class="hero">' + GLOBE + '<small>' + (inT2 ? 'World Tour II' : 'World tour') + ' · stop ' + stopN + ' of ' + T1 + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
+      '<section class="hero">' + GLOBE + '<small>' + tourName + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
       '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>Streak: ' + streak() + ' day' + (streak() === 1 ? '' : 's') + '</small></button>' +
-      '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button></div>' +
+      '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
+      '<button class="card" id="pass"><small>' + passportCount() + ' stamps</small><h3>Passport</h3><small>Every city you’ve finished</small></button>' +
+      '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button></div>' +
       '<h2 class="sec">World tour</h2><div class="stamps">' + stampsAll.slice(0, T1).join('') + '</div>' +
       '<h2 class="sec">World Tour II · Maths masters</h2>' +
       (t1Done ? '' : '<p class="intro" style="--h:var(--teal)">Finish Antarctica to unlock 15 new cities where every level has its own maths rule.</p>') +
-      '<div class="stamps">' + stampsAll.slice(T1).join('') + '</div>';
+      '<div class="stamps">' + stampsAll.slice(T1).join('') + '</div>' +
+      '<h2 class="sec">Expeditions · the endless tour</h2>' +
+      (bossDone(FIXED - 1) ? expeditionStamps() : '<p class="intro" style="--h:var(--coral)">Finish Ushuaia to start the endless tour: a new city every 10 levels, forever, each one a stamp for your passport.</p>');
     $('#go').onclick = () => startLevel(T.levelConfig(nc, nl));
     $('#daily').onclick = () => daily(0);
     $('#endless').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
     $('#help').onclick = help; $('#set').onclick = settings;
+    $('#pass').onclick = passport; $('#lbd').onclick = () => leaderboard('wk');
     app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
     if (!S.seen.rules) { S.seen.rules = 1; save(); help(); }
   }
 
   function chapter(c) {
     stopGame();
-    const C = T.CHAPTERS[c];
+    const C = CH(c);
     let lv = '';
     for (let l = 0; l < NLV; l++) {
       const s = S.stars[c + '-' + l] || 0, open = lvUnlocked(c, l), boss = l === NLV - 1;
@@ -165,10 +173,10 @@
   function stopGame() { if (G) { clearInterval(G.tick); G = null; } closeModal(); }
 
   function startLevel(cfg) {
-    const C = T.CHAPTERS[cfg.chapter];
+    const C = CH(cfg.chapter);
     if (cfg.level === 0 && !S.seen['ch' + cfg.chapter]) {
       S.seen['ch' + cfg.chapter] = 1; save();
-      modal('<small>Stop ' + (cfg.chapter + 1) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
+      modal('<small>' + (C.tour === 3 ? 'Expedition ' + C.exp : 'Stop ' + (cfg.chapter % T.TOUR1 + 1)) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
       $('#ok').onclick = () => startGame(cfg);
       return;
     }
@@ -177,6 +185,9 @@
 
   function startGame(cfg) {
     stopGame();
+    const tries = (S.fails || {})[cfg.id] || 0, bonus = cfg.endless ? 0 : Math.min(2, Math.floor(tries / 2));
+    const base = cfg.base || cfg;
+    cfg = bonus ? Object.assign({}, base, { adds: base.adds + bonus, retryBonus: bonus, base }) : base;
     G = { cfg, b: new T.Board(cfg), sel: null, hints: cfg.hints, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -201,12 +212,13 @@
       if (G.time <= 0) lose('Time’s up!');
     }, 1000);
     drawBoard(); hud(); checkStuck();
-    if (cfg.tour === 2) ruleCard(cfg);
+    if (cfg.tour >= 2) ruleCard(cfg);
+    else if (cfg.retryBonus) toast('Retry bonus: +' + cfg.retryBonus + ' add rows');
   }
   function ruleCard(cfg) {
     const ex = T.ruleExamples(cfg.rules).slice(0, 6).join(', ');
     modal('<small>' + cfg.title + '</small><h2>This level’s rule</h2><p style="font-size:20px;color:var(--ink);font-weight:800">Match numbers that are equal, or that ' +
-      T.rulesLabel(cfg.rules).slice(5) + '.</p><p>Examples: ' + ex + '</p><div class="row"><button class="btn" id="ok">Start</button></div>');
+      T.rulesLabel(cfg.rules).slice(5) + '.</p><p>Examples: ' + ex + (cfg.retryBonus ? '<br>Retry bonus: +' + cfg.retryBonus + ' add rows' : '') + '</p><div class="row"><button class="btn" id="ok">Start</button></div>');
     $('#ok').onclick = closeModal;
   }
 
@@ -318,19 +330,25 @@
     let stars = b.addsLeft >= Math.ceil(cfg.adds / 2) ? 3 : b.addsLeft >= 1 ? 2 : 1;
     if (cfg.timer && G.time < cfg.timer * 0.2) stars = Math.min(stars, 2);
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18), k * 110)); buzz([30, 40, 30]);
-    let next = null, title = 'Level complete!';
-    if (cfg.daily) { S.daily[cfg.daily] = Math.max(S.daily[cfg.daily] || 0, stars); title = 'Daily complete!'; }
+    let next = null, title = 'Level complete!', earned = 0;
+    if (cfg.daily) { if (!S.daily[cfg.daily]) earned = b.score; S.daily[cfg.daily] = Math.max(S.daily[cfg.daily] || 0, stars); title = 'Daily complete!'; }
     else {
-      S.stars[cfg.id] = Math.max(S.stars[cfg.id] || 0, stars);
+      const old = S.stars[cfg.id] || 0;
+      if (stars > old) earned = old ? Math.round(b.score / 2) : b.score;   // new clears and better stars score points
+      S.stars[cfg.id] = Math.max(old, stars);
+      if (S.fails) delete S.fails[cfg.id];
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
-      else if (cfg.chapter < NCH - 1) {
+      else {
         next = [cfg.chapter + 1, 0];
-        title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked' : T.CHAPTERS[cfg.chapter].name + ' stamped!';
-      } else title = 'Maths master! Both tours complete';
+        title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked'
+          : cfg.chapter === FIXED - 1 ? 'Maths master! The endless tour begins'
+          : CH(cfg.chapter).name + ' stamped!';
+      }
     }
-    save();
+    save(); if (earned) award(earned);
     setTimeout(() => {
       modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
+        (earned ? '<br>+' + earned + ' leaderboard points' : '') +
         (cfg.daily ? '<br>Streak: ' + streak() + ' day' + (streak() === 1 ? '' : 's') : '') + '</p>' +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
       $('#again').onclick = () => startGame(cfg);
@@ -342,6 +360,9 @@
     if (G.over) return;
     G.over = true; hud(); beep(220, .3, 'sawtooth', .05); buzz(120);
     const back = G.back, cfg = G.cfg;
+    if (!cfg.daily) { S.fails = S.fails || {}; S.fails[cfg.id] = (S.fails[cfg.id] || 0) + 1; save(); }
+    const f = (S.fails || {})[cfg.id] || 0;
+    if (f % 2 === 1 && f < 4) why += ' Fail once more and you get +1 add rows.';
     setTimeout(() => {
       modal('<h2>So close!</h2><p>' + why + '</p><div class="row"><button class="btn alt" id="out">Leave</button><button class="btn" id="again">Try again</button></div>');
       $('#again').onclick = () => startGame(cfg); $('#out').onclick = back;
@@ -351,8 +372,88 @@
   function endEndless() {
     G.over = true; hud();
     const s = G.b.score, rec = s > S.best; if (rec) { S.best = s; save(); }
+    if (s >= 4) award(Math.floor(s / 4));
     modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
     $('#out').onclick = home; $('#again').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
+  }
+
+  // ---------- passport ----------
+  function passportCount() { let n = 0; for (let c = 0; bossDone(c) || c < FIXED; c++) if (bossDone(c)) n++; return n; }
+  function stampHtml(c, opts) {
+    const d = CH(c), open = lvUnlocked(c, 0), label = d.tour === 3 ? 'Expedition ' + d.exp : 'Stop ' + (c % T.TOUR1 + 1);
+    return '<button class="stamp' + (open ? '' : ' locked') + (opts && opts.round ? ' round' : '') + '" style="--h:' + d.hue + ';--r:' + ((c * 37) % 11 - 5) + 'deg" data-ch="' + c + '"' + (open ? '' : ' disabled') + '>' +
+      '<small>' + label + ' · ' + d.country + '</small><h3>' + d.name + '</h3>' +
+      '<span class="st">' + (bossDone(c) ? '✓ Stamped · ★ ' + chStars(c) : open ? '★ ' + chStars(c) + '/' + NLV * 3 : 'Locked') + '</span></button>';
+  }
+  function expeditionStamps() {
+    let c = FIXED; while (bossDone(c)) c++;
+    const from = Math.max(FIXED, c - 3), list = [];
+    for (let k = from; k <= c + 2; k++) list.push(stampHtml(k));
+    return '<div class="stamps">' + list.join('') + '</div>';
+  }
+  function passport() {
+    stopGame();
+    const got = [];
+    for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) got.push(stampHtml(c, { round: 1 }));
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Passport</h1><span class="chip">' + got.length + ' stamps</span></div>' +
+      (got.length ? '<div class="stamps passport">' + got.join('') + '</div>'
+        : '<p class="intro" style="--h:var(--coral)">No stamps yet. Beat a city’s boss level (level 10) to stamp your passport.</p>');
+    $('#back').onclick = home;
+    app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
+  }
+
+  // ---------- leaderboard (shared with everyone the game is shared with) ----------
+  function weekKey(d) { const m = new Date(d); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return ymd(m); }
+  function lbPoints() {
+    const d = new Date(), wk = weekKey(d), mo = ymd(d).slice(0, 7), L = S.lb || {};
+    return { wk, mo, wp: L.wk === wk ? L.wp || 0 : 0, mp: L.mo === mo ? L.mp || 0 : 0 };
+  }
+  let DB = null, USER = null, ME = null, writing = Promise.resolve();
+  (async () => {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      DB = await window.claude.use('db'); USER = await window.claude.use('user');
+      if (USER) ME = await USER.id();
+      if (DB && ME) push();
+    } catch (e) { DB = null; }
+  })();
+  function push() {
+    if (!DB || !ME) return;
+    const p = lbPoints();
+    writing = writing.then(() => DB.doc('lb/' + ME).set({ wk: p.wk, wp: p.wp, mo: p.mo, mp: p.mp, at: Date.now() })).catch(() => {});
+  }
+  function award(n) {
+    const p = lbPoints();
+    S.lb = { wk: p.wk, wp: p.wp + n, mo: p.mo, mp: p.mp + n }; save(); push();
+  }
+  async function leaderboard(tab) {
+    stopGame();
+    const p = lbPoints(), mine = tab === 'wk' ? p.wp : p.mp;
+    const period = tab === 'wk' ? 'Week of ' + new Date(p.wk + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+      : new Date(p.mo + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Leaderboard</h1></div>' +
+      '<div class="tabs"><button class="tab' + (tab === 'wk' ? ' on' : '') + '" id="tw">This week</button><button class="tab' + (tab === 'mo' ? ' on' : '') + '" id="tm">This month</button></div>' +
+      '<p class="lbsub">' + period + ' · you: <b>' + mine + ' pts</b></p><ol class="lb" id="lb"><li class="lbmsg">Loading…</li></ol>' +
+      '<p class="lbsub">Points come from new wins (the level’s score), better stars (half), daily puzzles and a quarter of each Endless score. Resets every Monday and every 1st.</p>';
+    $('#back').onclick = home; $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo');
+    const box = $('#lb');
+    if (!DB) { box.innerHTML = '<li class="lbmsg">The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.</li>'; return; }
+    const key = tab === 'wk' ? 'wk' : 'mo', pts = tab === 'wk' ? 'wp' : 'mp', want = tab === 'wk' ? p.wk : p.mo;
+    const timer = setTimeout(() => { box.innerHTML = '<li class="lbmsg">Can’t reach the leaderboard right now.</li>'; }, 10000);
+    try {
+      await writing;
+      const snap = await DB.collection('lb').where(key, '==', want).orderBy(pts, 'desc').limit(50).get();
+      clearTimeout(timer);
+      const rows = snap.docs.map(d => ({ id: d.id, v: +(d.data() || {})[pts] || 0 })).filter(r => r.v > 0);
+      if (!rows.length) { box.innerHTML = '<li class="lbmsg">No scores yet this ' + (tab === 'wk' ? 'week' : 'month') + '. Win a level to get on the board!</li>'; return; }
+      let names = {};
+      try { names = USER ? await USER.profiles(rows.map(r => r.id)) : {}; } catch (e) {}
+      box.innerHTML = rows.map((r, i) => '<li class="' + (r.id === ME ? 'me' : '') + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' +
+        esc((names[r.id] && names[r.id].name) || (r.id === ME ? 'You' : 'Player')) + (r.id === ME ? ' (you)' : '') + '</span><span class="pt">' + r.v + '</span></li>').join('');
+    } catch (e) {
+      clearTimeout(timer);
+      box.innerHTML = '<li class="lbmsg">Can’t load the leaderboard right now.</li>';
+    }
   }
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal') && !G) closeModal(); });

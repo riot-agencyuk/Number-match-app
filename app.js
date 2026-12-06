@@ -199,6 +199,7 @@
     app.innerHTML =
       '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
+      resumeCard() +
       '<section class="hero">' + GLOBE + '<small>' + tourName + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
       '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + ' · 💡 ' + dailyHintsLeft() + ' hints today' + '</small></button>' +
@@ -211,9 +212,10 @@
       '<div class="stamps">' + stampsAll.slice(T1).join('') + '</div>' +
       '<h2 class="sec">Expeditions · the endless tour</h2>' +
       (bossDone(FIXED - 1) ? expeditionStamps() : '<p class="intro" style="--h:var(--coral)">Finish Ushuaia to start the endless tour: a new city every 10 levels, forever, each one a stamp for your passport.</p>');
-    $('#go').onclick = () => startLevel(T.levelConfig(nc, nl));
+    $('#go').onclick = () => openLevel(T.levelConfig(nc, nl));
+    if ($('#resume')) $('#resume').onclick = () => resumeGame(latestSave());
     $('#daily').onclick = () => daily(0);
-    $('#endless').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
+    $('#endless').onclick = () => openLevel(T.endlessConfig((Math.random() * 1e9) | 0));
     $('#help').onclick = help; $('#set').onclick = settings;
     $('#pass').onclick = passport; $('#lbd').onclick = () => leaderboard('wk');
     app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
@@ -232,7 +234,7 @@
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>' + C.name + '</h1><span class="chip">★ ' + chStars(c) + '/' + NLV * 3 + '</span></div>' +
       '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level.' + (C.tour === 2 ? ' Check each level’s rule before you play.' : '') + '</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
     $('#back').onclick = home;
-    app.querySelectorAll('.lv').forEach(b => b.onclick = () => startLevel(T.levelConfig(c, +b.dataset.l)));
+    app.querySelectorAll('.lv').forEach(b => b.onclick = () => openLevel(T.levelConfig(c, +b.dataset.l)));
   }
 
   // ---------- daily calendar ----------
@@ -261,13 +263,55 @@
       streakRewards();
     $('#back').onclick = home;
     $('#prev').onclick = () => daily(off - 1); $('#next').onclick = () => daily(off + 1);
-    $('#play').onclick = () => startGame(T.dailyConfig(td));
-    app.querySelectorAll('.day:not([disabled])').forEach(b => b.onclick = () => startGame(T.dailyConfig(b.dataset.d)));
+    $('#play').onclick = () => openLevel(T.dailyConfig(td));
+    app.querySelectorAll('.day:not([disabled])').forEach(b => b.onclick = () => openLevel(T.dailyConfig(b.dataset.d)));
   }
 
   // ---------- game ----------
   let G = null;
   function stopGame() { if (G) { clearInterval(G.tick); G = null; } closeModal(); }
+
+  // ---------- saved games: leave any time, continue later ----------
+  // One slot per level/day (most recent 6 kept). Saved after every move and when the app is hidden.
+  function saveGame() {
+    if (!G || G.over) return;
+    const b = G.b;
+    S.saves = S.saves || {};
+    S.saves[G.cfg.id] = {
+      cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0]),
+      st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs },
+      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills
+    };
+    const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
+    for (const id of ids.slice(6)) delete S.saves[id];
+    save();
+  }
+  function clearSave(id) { if (S.saves && S.saves[id]) { delete S.saves[id]; save(); } }
+  function latestSave() {
+    const all = Object.values(S.saves || {});
+    return all.sort((x, y) => y.at - x.at)[0] || null;
+  }
+  function resumeCard() {
+    const sv = latestSave();
+    if (!sv) return '';
+    const g = sv.cfg.goals || {}, bits = ['score ' + sv.st.score];
+    if (g.gems) bits.push(sv.st.gemsGot + '/' + g.gems + ' gems');
+    if (sv.cfg.timer) bits.push(Math.floor(sv.time / 60) + ':' + pad(sv.time % 60) + ' left');
+    return '<button class="resume" id="resume"><span><small>Unfinished game · ' + ago(sv.at) + '</small><b>' + esc(sv.cfg.title) + '</b><small>' + bits.join(' · ') + '</small></span><span class="btn">Continue ▸</span></button>';
+  }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  // Open a level: if there's an unfinished game for it, offer to continue.
+  function openLevel(cfg) {
+    const sv = S.saves && S.saves[cfg.id];
+    if (!sv) return startLevel(cfg);
+    modal('<h2>Continue?</h2><p>You have an unfinished game of <b>' + esc(sv.cfg.title) + '</b> from ' + ago(sv.at) + ' (score ' + sv.st.score + ').</p>' +
+      '<div class="row"><button class="btn alt" id="fresh">Start over</button><button class="btn" id="cont">Continue</button></div>', () => {});
+    $('#cont').onclick = () => resumeGame(sv);
+    $('#fresh').onclick = () => { clearSave(cfg.id); startLevel(cfg); };
+  }
+  function resumeGame(sv) {
+    startGame(sv.cfg, sv);
+  }
 
   function startLevel(cfg) {
     const C = CH(cfg.chapter);
@@ -280,14 +324,25 @@
     startGame(cfg);
   }
 
-  function startGame(cfg) {
+  function startGame(cfg, resume) {
     stopGame();
-    const tries = (S.fails || {})[cfg.id] || 0, bonus = cfg.endless ? 0 : Math.min(2, Math.floor(tries / 2));
-    const base = cfg.base || cfg;
-    // Every attempt (first try, retry, replay) deals a fresh board. The level's rule, goals and limits stay the same.
-    const seed = (Math.random() * 4294967296) >>> 0;
-    cfg = Object.assign({}, base, { seed, base }, bonus ? { adds: base.adds + bonus, retryBonus: bonus } : {});
+    if (resume) cfg = resume.cfg;
+    else {
+      clearSave(cfg.id);   // a new attempt replaces any unfinished one
+      const tries = (S.fails || {})[cfg.id] || 0, bonus = cfg.endless ? 0 : Math.min(2, Math.floor(tries / 2));
+      const base = cfg.base || cfg;
+      // Every attempt (first try, retry, replay) deals a fresh board. The level's rule, goals and limits stay the same.
+      const seed = (Math.random() * 4294967296) >>> 0;
+      cfg = Object.assign({}, base, { seed, base }, bonus ? { adds: base.adds + bonus, retryBonus: bonus } : {});
+    }
     G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, nextHint: HINT_EVERY, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
+    if (resume) {
+      const b = G.b;
+      b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3] }));
+      Object.assign(b, resume.st);
+      b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
+      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0;
+    }
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
     app.innerHTML = '<div class="game">' +
@@ -301,17 +356,19 @@
     $('#hint').onclick = hint; $('#add').onclick = addRows;
     $('#quit').onclick = () => {
       if (G.over) return back();
-      modal('<h2>Leave level?</h2><p>Your progress in this level will be lost.</p><div class="row"><button class="btn alt" id="stay">Keep playing</button><button class="btn" id="leave">Leave</button></div>', () => {});
-      $('#stay').onclick = closeModal; $('#leave').onclick = () => { if (cfg.endless) endEndless(); else back(); };
+      modal('<h2>Leave level?</h2><p>Your game is saved. Pick it up later with <b>Continue</b>.</p><div class="row"><button class="btn alt" id="stay">Keep playing</button><button class="btn" id="leave">Save & leave</button></div>', () => {});
+      $('#stay').onclick = closeModal; $('#leave').onclick = () => { saveGame(); back(); };
     };
     if (cfg.timer) G.tick = setInterval(() => {
       if (!G || G.over || document.hidden || $('#modal')) return;
       G.time--; hud();
+      if (G.time % 5 === 0) saveGame();
       if (G.time <= 10 && G.time > 0) beep(880, .05, 'square', .03);
       if (G.time <= 0) lose('Time’s up!');
     }, 1000);
     drawBoard(); hud(); checkStuck();
-    if (cfg.tour >= 2) ruleCard(cfg);
+    if (resume) { toast('Welcome back! Carry on where you left off'); if (G.b.cells.length > 45) { const w = $('#wrap'); w.scrollTop = w.scrollHeight; } }
+    else if (cfg.tour >= 2) ruleCard(cfg);
     else if (cfg.retryBonus) toast('Retry bonus: +' + cfg.retryBonus + ' add rows');
   }
   function ruleCard(cfg) {
@@ -394,7 +451,7 @@
         toast(G.cfg.endless ? 'Board cleared! +1 add' : 'Board cleared! Fresh tiles');
         drawBoard(); hud();
       }
-      checkStuck();
+      checkStuck(); saveGame();
     };
     if (res.fullRows.length) setTimeout(after, 280); else after();
   }
@@ -423,7 +480,7 @@
     beep(330, .15, 'triangle'); G.sel = null;
     drawBoard(); hud();
     const w = $('#wrap'); w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' });
-    checkStuck();
+    checkStuck(); saveGame();
   }
 
   function hint() {
@@ -439,7 +496,7 @@
   }
 
   function win() {
-    G.over = true; hud();
+    G.over = true; hud(); clearSave(G.cfg.id);
     const cfg = G.cfg, b = G.b;
     let stars = b.addsLeft >= Math.ceil(cfg.adds / 2) ? 3 : b.addsLeft >= 1 ? 2 : 1;
     if (cfg.timer && G.time < cfg.timer * 0.2) stars = Math.min(stars, 2);
@@ -476,13 +533,13 @@
         '</p>' +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
       $('#again').onclick = () => startGame(cfg);
-      if (next) $('#next').onclick = () => startLevel(T.levelConfig(next[0], next[1])); else $('#done').onclick = G.back;
+      if (next) $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1])); else $('#done').onclick = G.back;
     }, 450);
   }
 
   function lose(why) {
     if (G.over) return;
-    G.over = true; hud(); beep(220, .3, 'sawtooth', .05); buzz(120);
+    G.over = true; hud(); clearSave(G.cfg.id); beep(220, .3, 'sawtooth', .05); buzz(120);
     const back = G.back, cfg = G.cfg;
     if (!cfg.daily) { S.fails = S.fails || {}; S.fails[cfg.id] = (S.fails[cfg.id] || 0) + 1; save(); }
     const f = (S.fails || {})[cfg.id] || 0;
@@ -494,7 +551,7 @@
   }
 
   function endEndless() {
-    G.over = true; hud();
+    G.over = true; hud(); clearSave('endless');
     const s = G.b.score, rec = s > S.best; if (rec) { S.best = s; save(); }
     if (s >= 4) award(Math.floor(s / 4));
     modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
@@ -579,6 +636,10 @@
       box.innerHTML = '<li class="lbmsg">Can’t load the leaderboard right now.</li>';
     }
   }
+
+  // save when the app is put away (switching apps, locking the phone, closing the tab)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+  window.addEventListener('pagehide', saveGame);
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal') && !G) closeModal(); });
   if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {

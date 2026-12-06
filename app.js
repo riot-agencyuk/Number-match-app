@@ -827,7 +827,7 @@
     popT = null;
     const p = popQ.shift(); if (!p) return;
     const conf = Array.from({ length: 14 }, (_, k) => '<i style="--a:' + (k * 25.7) + 'deg;--d:' + (70 + (k * 37) % 50) + 'px;--c:' + ['#ef5b3f', '#f6b93b', '#1f6f78', '#2a9d8f'][k % 4] + '"></i>').join('');
-    const el = document.createElement('div'); el.className = 'pop'; el.id = 'pop';
+    const el = document.createElement('div'); el.className = 'rpop'; el.id = 'pop';
     el.innerHTML = '<div class="popcard" role="dialog" aria-modal="true" aria-label="' + esc(p.title) + '"><small>' + p.kicker + '</small>' +
       '<div class="popi" style="--h:' + (p.hue || 'var(--sun)') + '"><span class="rays"></span><span class="ico">' + p.icon + '</span><span class="conf">' + conf + '</span></div>' +
       '<h2>' + p.title + '</h2><p>' + p.text + '</p>' + (p.reward ? '<div class="popr">' + p.reward + '</div>' : '') +

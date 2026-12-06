@@ -14,7 +14,7 @@ function play(cfg, botSeed, smart) {
     } else pick = mv[Math.floor(r() * mv.length)];
     const res = b.match(...pick); b.score += res.pts;
     if (res.fullRows.length) b.collapse(res.fullRows);
-    if (b.isEmpty()) return met(b, cfg.goals);
+    if (b.isEmpty()) b.refill();   // the game deals fresh tiles when the board is cleared
   }
   return false;
 }

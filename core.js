@@ -152,8 +152,10 @@
       // strongest in the early cities; where extra rows are already scarce, keep the rows and only raise the goal
       const scarce = adds <= 2, h = HARD_K * (1 - 0.9 * t) * (scarce ? 1.2 : 1);
       const cut = scarce ? 0 : t < 0.2 ? 3 : t < 0.4 ? 2 : t < 0.7 ? 1 : 0;
-      adds = Math.max(1, adds - (kind === 'score' && t >= 0.4 ? cut - 1 : cut));
-      if (goals.score) goals.score = Math.round(goals.score * (1 + 0.25 * h) / 10) * 10;
+      if (kind === 'score') {
+        // score marathon: a 600-point target with a little more room to build it
+        goals.score = 600; adds += t < 0.3 ? 1 : t < 0.6 ? 2 : 3;
+      } else adds = Math.max(1, adds - cut);
       if (goals.gems) goals.gems = Math.round(goals.gems * (1 + 0.4 * h));
       if (goals.rows) goals.rows = goals.rows + Math.round(2 * h);
       locks = Math.max(locks, 0.1 * h);
@@ -163,7 +165,7 @@
       seed: hashStr('tour:' + ch + ':' + lv), rows: 4, exp: C.exp, target, rules, adds,
       locks, hard,
       twins: tour === 1 && ch < 3 && !hard ? 0.08 : 0,
-      timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
+      timer: m.timer ? (hard && kind === 'score' ? 360 : Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0))) : 0,
       goals, boss: kind === 'boss', hints: 3
     };
   }

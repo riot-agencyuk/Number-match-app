@@ -358,11 +358,11 @@
   function hardCard(cfg) {
     const g = cfg.goals, C = CH(cfg.chapter), first = !S.stars[cfg.id];
     const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : 'Clear ' + g.rows + ' rows';
-    const bits = ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
+    const bits = g.score ? ['🎯 Big target: ' + goal, '➕ ' + plural(cfg.adds, 'extra row') + ' to keep you going'] : ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
     if (cfg.locks) bits.push('🔒 More padlocked tiles');
     if (cfg.timer) bits.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
     modal('<div class="hardcard"><small>' + esc(cfg.title) + '</small><div class="hardi"><span>🔥</span></div><h2>Hard level!</h2>' +
-      '<p>This one is tougher than usual. Take your time and look for pairs across the whole board.</p>' +
+      '<p>' + (g.score ? 'A score marathon! Match across gaps and keep combos going for big points.' : 'This one is tougher than usual. Take your time and look for pairs across the whole board.') + '</p>' +
       '<ul class="hardl">' + bits.map(b => '<li>' + b + '</li>').join('') + '</ul>' +
       (first ? '<div class="popr">🏆 First win: double points + 1 bonus row</div>' : '') +
       '<div class="stack"><button class="btn hardgo" id="go">I’m ready</button><button class="btn alt" id="no">Not now</button></div></div>', () => {});

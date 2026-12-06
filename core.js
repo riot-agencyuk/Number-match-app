@@ -79,7 +79,7 @@
     const bits = [];
     if (mech.two) bits.push('two rules at once'); if (mech.timer) bits.push('a ticking clock');
     if (mech.locks) bits.push(mech.locks === 2 ? 'heavy padlocks' : 'padlocks'); if (mech.lean === 2) bits.push('very few extra rows');
-    return { tour: 3, exp: n + 1, name: pl[0] + (lap ? ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(lap - 1, 4)] : ''), country: pl[1], hue: HUES[n % HUES.length], mech,
+    return { tour: 3, exp: n + 1, rest, name: pl[0] + (lap ? ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(lap - 1, 4)] : ''), country: pl[1], hue: HUES[n % HUES.length], mech,
       intro: rest ? 'A breather stop: no clock, no padlocks. Collect the stamp!' : 'Expedition ' + (n + 1) + ': ' + (bits.length ? bits.join(', ') : 'mixed maths rules') + '.' };
   }
 
@@ -120,6 +120,7 @@
     return rules;
   }
   const LEVELS_PER_CHAPTER = 10;
+  let HARD_K = 1.5;   // strength of hard levels (tuned with tools/simulate.js)
   // goal pattern per level slot in a chapter
   const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'rows', 'gems', 'score', 'boss'];
 
@@ -143,11 +144,25 @@
     if (kind === 'gems') goals.gems = gemN;
     if (kind === 'rows') goals.rows = rowsN;
     if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
+    // Hard levels: slots 5 and 8 of each city (only 8 in Lisbon, none on breather expeditions).
+    // Easy cities get the biggest jump; late cities, already tough, get a smaller one.
+    const hard = (lv === 7 || (lv === 4 && ch > 0)) && !C.rest;
+    let locks = m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0;
+    if (hard) {
+      // strongest in the early cities; where extra rows are already scarce, keep the rows and only raise the goal
+      const scarce = adds <= 2, h = HARD_K * (1 - 0.9 * t) * (scarce ? 1.2 : 1);
+      const cut = scarce ? 0 : t < 0.2 ? 3 : t < 0.4 ? 2 : t < 0.7 ? 1 : 0;
+      adds = Math.max(1, adds - (kind === 'score' && t >= 0.4 ? cut - 1 : cut));
+      if (goals.score) goals.score = Math.round(goals.score * (1 + 0.25 * h) / 10) * 10;
+      if (goals.gems) goals.gems = Math.round(goals.gems * (1 + 0.4 * h));
+      if (goals.rows) goals.rows = goals.rows + Math.round(2 * h);
+      locks = Math.max(locks, 0.1 * h);
+    }
     return {
       id: ch + '-' + lv, chapter: ch, level: lv, tour, title: C.name + ' ' + (lv + 1),
       seed: hashStr('tour:' + ch + ':' + lv), rows: 4, exp: C.exp, target, rules, adds,
-      locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
-      twins: tour === 1 && ch < 3 ? 0.08 : 0,
+      locks, hard,
+      twins: tour === 1 && ch < 3 && !hard ? 0.08 : 0,
       timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
       goals, boss: kind === 'boss', hints: 3
     };
@@ -345,6 +360,6 @@
   Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };
   Board.prototype.gemsOnBoard = function () { return this.cells.filter(x => x.g && !x.c).length; };
 
-  const api = { COLS, CHAPTERS, TOUR1, FIXED, chapterDef, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
+  const api = { setHardK: k => { HARD_K = k; }, COLS, CHAPTERS, TOUR1, FIXED, chapterDef, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tenfold = api;
 })(this);

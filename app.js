@@ -236,7 +236,7 @@
       '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
       resumeCard() +
-      '<section class="hero">' + GLOBE + '<small>' + tourName + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
+      '<section class="hero">' + GLOBE + '<small>' + tourName + (T.levelConfig(nc, nl).hard ? ' · <b class="hardtag">🔥 Hard level</b>' : '') + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
       '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + ' · 💡 ' + dailyHintsLeft() + ' hints today' + '</small></button>' +
       '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
@@ -268,11 +268,12 @@
     let lv = '';
     for (let l = 0; l < NLV; l++) {
       const s = S.stars[c + '-' + l] || 0, open = lvUnlocked(c, l), boss = l === NLV - 1;
-      lv += '<button class="lv' + (boss ? ' boss' : '') + '" data-l="' + l + '"' + (open ? '' : ' disabled') + ' aria-label="Level ' + (l + 1) + '">' +
+      const hard = T.levelConfig(c, l).hard;
+      lv += '<button class="lv' + (boss ? ' boss' : '') + (hard ? ' hard' : '') + '" data-l="' + l + '"' + (open ? '' : ' disabled') + ' aria-label="Level ' + (l + 1) + (hard ? ', hard' : '') + '">' +
         (boss ? 'B' : l + 1) + '<small>' + (open ? '★'.repeat(s) || '·' : '🔒') + '</small></button>';
     }
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>' + C.name + '</h1><span class="chip">★ ' + chStars(c) + '/' + NLV * 3 + '</span></div>' +
-      '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level.' + (C.tour === 2 ? ' Check each level’s rule before you play.' : '') + '</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
+      '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level; 🔥 levels are hard.' + (C.tour === 2 ? ' Check each level’s rule before you play.' : '') + '</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
     $('#back').onclick = home;
     app.querySelectorAll('.lv').forEach(b => b.onclick = () => openLevel(T.levelConfig(c, +b.dataset.l)));
   }
@@ -353,9 +354,28 @@
     startGame(sv.cfg, sv);
   }
 
+  // Warning card shown before a hard level starts.
+  function hardCard(cfg) {
+    const g = cfg.goals, C = CH(cfg.chapter), first = !S.stars[cfg.id];
+    const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : 'Clear ' + g.rows + ' rows';
+    const bits = ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
+    if (cfg.locks) bits.push('🔒 More padlocked tiles');
+    if (cfg.timer) bits.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
+    modal('<div class="hardcard"><small>' + esc(cfg.title) + '</small><div class="hardi"><span>🔥</span></div><h2>Hard level!</h2>' +
+      '<p>This one is tougher than usual. Take your time and look for pairs across the whole board.</p>' +
+      '<ul class="hardl">' + bits.map(b => '<li>' + b + '</li>').join('') + '</ul>' +
+      (first ? '<div class="popr">🏆 First win: double points + 1 bonus row</div>' : '') +
+      '<div class="stack"><button class="btn hardgo" id="go">I’m ready</button><button class="btn alt" id="no">Not now</button></div></div>', () => {});
+    $('#modal').classList.add('hardm');
+    [220, 185, 147].forEach((f, k) => setTimeout(() => beep(f, .22, 'sawtooth', .04), k * 160)); buzz([60, 50, 60]);
+    $('#go').onclick = () => startGame(cfg);
+    $('#no').onclick = () => { closeModal(); if (!$('.levels')) chapter(cfg.chapter); };
+  }
+
   function startLevel(cfg) {
     if (cfg.chapter === undefined) return startGame(cfg);   // daily puzzles and Endless have no city intro
     const C = CH(cfg.chapter);
+    if (cfg.hard && !(cfg.level === 0 && !S.seen['ch' + cfg.chapter])) return hardCard(cfg);
     if (cfg.level === 0 && !S.seen['ch' + cfg.chapter]) {
       S.seen['ch' + cfg.chapter] = 1; save();
       modal('<small>' + (C.tour === 3 ? 'Expedition ' + C.exp : 'Stop ' + (cfg.chapter % T.TOUR1 + 1)) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
@@ -387,7 +407,7 @@
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
     app.innerHTML = '<div class="game">' +
-      '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + '</span>' +
+      '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + (cfg.hard ? ' <em class="hardtag">🔥 Hard</em>' : '') + '</span>' +
       '<button class="ib info" id="info" aria-label="How to play">i</button><span class="scorew"><span class="chip" id="score">0</span><span class="combo" id="combo" aria-live="polite"></span></span></div>' +
       '<div class="goals" id="goals"></div>' +
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
@@ -601,6 +621,7 @@
     else {
       const old = S.stars[cfg.id] || 0;
       if (stars > old) earned = old ? Math.round(b.score / 2) : b.score;   // new clears and better stars score points
+      if (cfg.hard && !old) { earned *= 2; S.bank.adds++; streakMsg = '<div class="reward hardwin">🔥 <b>Hard level beaten!</b><br>Double points and +1 bonus row</div>'; }
       S.stars[cfg.id] = Math.max(old, stars);
       if (S.fails) delete S.fails[cfg.id];
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];

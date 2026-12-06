@@ -263,6 +263,23 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 @media (prefers-reduced-motion:reduce){.popcard,.popi .ico,.popi .rays,.popi .conf i{animation:none}}
 .sheet .stack{display:grid;gap:10px;margin-top:14px}
 .sheet .stack .btn{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hardtag{font-style:normal;font-size:13px;font-weight:800;color:#fff;background:#c0392b;padding:2px 8px;border-radius:99px;vertical-align:middle;white-space:nowrap}
+.hero .hardtag{font-size:12px}
+.lv.hard{position:relative;border-color:#c0392b;background:color-mix(in srgb,#c0392b 12%,var(--card))}
+.lv.hard::after{content:"🔥";position:absolute;top:-8px;right:-6px;font-size:16px}
+.hardm .sheet{background:linear-gradient(180deg,color-mix(in srgb,#c0392b 18%,var(--card)) 0,var(--card) 45%);border:2px solid #c0392b;animation:shake .5s .15s}
+.hardcard small{font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#c0392b;font-size:12px}
+.hardi{width:92px;height:92px;margin:10px auto 4px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#ffb347 0,#e8553d 55%,#8e1b10 100%);
+  box-shadow:0 0 0 6px color-mix(in srgb,#c0392b 25%,transparent),0 8px 24px rgba(192,57,43,.45);animation:throb 1.2s ease-in-out infinite}
+.hardi span{font-size:48px;animation:medal .6s cubic-bezier(.2,1.5,.4,1) both}
+.hardcard h2{color:#c0392b;font-size:34px}
+.hardl{list-style:none;padding:0;margin:4px 0 14px;display:grid;gap:6px;text-align:left}
+.hardl li{background:var(--bg);border-radius:12px;padding:8px 12px;font-weight:700}
+.btn.hardgo{background:#c0392b;box-shadow:0 4px 0 #8e1b10}
+.reward.hardwin{background:color-mix(in srgb,#c0392b 15%,var(--card));border-color:#c0392b}
+@keyframes throb{50%{transform:scale(1.06)}}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){.hardm .sheet,.hardi,.hardi span{animation:none}}
 </style>
 </head>
 <body>

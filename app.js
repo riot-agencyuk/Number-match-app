@@ -414,7 +414,7 @@
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
     $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
-    $('#hint').onclick = hint; $('#add').onclick = addRows;
+    $('#hint').onclick = hint; $('#add').onclick = () => addRows();
     $('#info').onclick = () => { if (!G.over) help(G.b.rules, true); };
     $('#quit').onclick = () => {
       if (G.over) return back();
@@ -570,12 +570,21 @@
     else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row');
   }
 
-  function addRows() {
+  function addRows(force) {
     if (!G || G.over) return;
-    if (G.b.findMoves(1).length) {
-      toast(G.hints || dailyHintsLeft() ? 'There are still pairs to find. Try a hint!' : 'There are still pairs to find');
+    const left = force ? [] : G.b.findMoves();
+    if (left.length) {
+      // A pair is still on the board (often far apart, or hidden among padlocks). Offer to show it for free, or add rows anyway.
       beep(160, .12, 'triangle'); buzz(40);
-      const a = $('#add'); a.classList.remove('x'); void a.offsetWidth; a.classList.add('x');
+      modal('<h2>There’s still a pair</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
+        '<div class="stack"><button class="btn" id="show">Show me (free)</button><button class="btn alt" id="anyway">Add rows anyway</button></div>', () => {});
+      $('#show').onclick = () => {
+        closeModal();
+        const [p, q] = left.sort((x, y) => (G.b.cells[y[0]].g + G.b.cells[y[1]].g) - (G.b.cells[x[0]].g + G.b.cells[x[1]].g))[0];
+        G.sel = null; drawBoard({ [p]: 'h', [q]: 'h' });
+        const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      };
+      $('#anyway').onclick = () => { closeModal(); addRows(true); };
       return;
     }
     if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }

@@ -564,7 +564,7 @@
     let stars = b.addsLeft >= Math.ceil(cfg.adds / 2) ? 3 : b.addsLeft >= 1 ? 2 : 1;
     if (cfg.timer && G.time < cfg.timer * 0.2) stars = Math.min(stars, 2);
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18), k * 110)); buzz([30, 40, 30]);
-    let next = null, title = 'Level complete!', earned = 0;
+    let next = null, title = 'Level complete!', earned = 0, stamped = 0;
     let streakMsg = '';
     if (cfg.daily) {
       if (!S.daily[cfg.daily]) earned = b.score;
@@ -583,6 +583,7 @@
       if (S.fails) delete S.fails[cfg.id];
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
       else {
+        if (!old) { S.stampDates = S.stampDates || {}; S.stampDates[cfg.chapter] = today(); stamped = 1; }
         next = [cfg.chapter + 1, 0];
         title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked'
           : cfg.chapter === FIXED - 1 ? 'Maths master! The endless tour begins'
@@ -590,6 +591,9 @@
       }
     }
     save(); if (earned) award(earned);
+    const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
+      (earned ? '<br>+' + earned + ' leaderboard points' : '') + '</p>';
+    if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
     setTimeout(() => {
       modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
         (earned ? '<br>+' + earned + ' leaderboard points' : '') +
@@ -635,15 +639,74 @@
     for (let k = from; k <= c + 2; k++) list.push(stampHtml(k));
     return '<div class="stamps">' + list.join('') + '</div>';
   }
+  // ---------- passport stamps ----------
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  let stampUid = 0;
+  // A round rubber-stamp impression in the city's colour, with a rough ink texture.
+  function stampSVG(c, cls) {
+    const d = CH(c), u = 'st' + (++stampUid), col = d.hue;
+    const top = esc(d.name.toUpperCase()), bot = esc(d.country.toUpperCase());
+    const fsT = Math.min(19, 230 / Math.max(top.length, 1)), fsB = Math.min(14, 190 / Math.max(bot.length, 1));
+    const dt = S.stampDates && S.stampDates[c], when = dt ? dt.slice(8, 10) + ' ' + MON[+dt.slice(5, 7) - 1] + ' ' + dt.slice(0, 4) : 'ARRIVED';
+    const label = d.tour === 3 ? 'EXPEDITION ' + d.exp : (d.tour === 2 ? 'TOUR II · ' : '') + 'STOP ' + (c % T.TOUR1 + 1);
+    const n = chStars(c), r = (c * 37) % 17 - 8;
+    return '<svg class="pstamp' + (cls ? ' ' + cls : '') + '" style="--r:' + r + 'deg" viewBox="0 0 200 200" aria-label="' + esc(d.name) + ' stamp">' +
+      '<defs><filter id="' + u + 'f" x="-5%" y="-5%" width="110%" height="110%">' +
+      '<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="' + (c % 50) + '" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" result="d"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="' + (c % 50 + 7) + '" result="m"/>' +
+      '<feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 2.05" result="mask"/>' +
+      '<feComposite in="d" in2="mask" operator="in"/></filter>' +
+      '<path id="' + u + 't" d="M36,100 A64,64 0 0 1 164,100"/><path id="' + u + 'b" d="M26,100 A74,74 0 0 0 174,100"/></defs>' +
+      '<g filter="url(#' + u + 'f)" fill="' + col + '" stroke="' + col + '">' +
+      '<circle cx="100" cy="100" r="93" fill="none" stroke-width="6"/><circle cx="100" cy="100" r="83" fill="none" stroke-width="2"/>' +
+      '<circle cx="100" cy="100" r="52" fill="none" stroke-width="2.5"/>' +
+      '<text stroke="none" font-size="' + fsT + '" letter-spacing="2" text-anchor="middle"><textPath href="#' + u + 't" startOffset="50%">' + top + '</textPath></text>' +
+      '<text stroke="none" font-size="' + fsB + '" letter-spacing="2" text-anchor="middle"><textPath href="#' + u + 'b" startOffset="50%">' + bot + '</textPath></text>' +
+      '<text x="27" y="105" stroke="none" font-size="14" text-anchor="middle">★</text><text x="173" y="105" stroke="none" font-size="14" text-anchor="middle">★</text>' +
+      '<text x="100" y="82" stroke="none" font-size="10" letter-spacing="1" text-anchor="middle">' + label + '</text>' +
+      '<rect x="44" y="89" width="112" height="22" rx="3" fill="none" stroke-width="2"/>' +
+      '<text x="100" y="105" stroke="none" font-size="14" letter-spacing="1" text-anchor="middle">' + when + '</text>' +
+      '<text x="100" y="128" stroke="none" font-size="13" text-anchor="middle">' + (n ? '★ ' + n + ' / ' + NLV * 3 : 'ADMITTED') + '</text>' +
+      '</g></svg>';
+  }
+  function stampSound() {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      tone(70, 70, 0.25, 0.12, 'sine', 0.02);                   // whoosh in
+      tone(160, 45, 0.62, 0.32, 'sine', 0.45);                  // thump
+      tone(900, 160, 0.62, 0.07, 'square', 0.05);               // click of the rubber
+      tone(1320, 1320, 0.95, 0.35, 'sine', 0.05);               // little ding
+    } catch (e) {}
+  }
+  // Shown the first time a city's boss level is beaten: the stamp slams onto a passport page.
+  function stampCeremony(c, title, info, next) {
+    const d = CH(c), nd = CH(next[0]);
+    const dots = Array.from({ length: 9 }, (_, k) => {
+      const a = k / 9 * 6.283 + (c % 5), rr = 47 + (k * 13) % 9;
+      return '<i style="left:' + (50 + Math.cos(a) * rr).toFixed(1) + '%;top:' + (50 + Math.sin(a) * rr).toFixed(1) + '%;--s:' + (4 + (k * 7) % 6) + 'px"></i>';
+    }).join('');
+    modal('<div class="pp" style="--h:' + d.hue + '"><div class="pp-head">PASSPORT · TENFOLD WORLD TOUR</div>' +
+      '<div class="pp-slot">' + stampSVG(c, 'slam') + '<div class="splat">' + dots + '</div></div>' +
+      '<div class="pp-foot">' + (bossCount()) + ' stamp' + (bossCount() === 1 ? '' : 's') + ' collected</div></div>' +
+      '<h2 class="pp-title">' + title + '</h2>' + info +
+      '<div class="row"><button class="btn alt" id="pass">Passport</button><button class="btn" id="next">Next stop: ' + esc(nd.name) + ' ▸</button></div>');
+    $('#modal').classList.add('ceremony');
+    stampSound(); setTimeout(() => buzz([45]), 620);
+    $('#pass').onclick = () => { closeModal(); passport(); };
+    $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1]));
+  }
+  function bossCount() { let k = 0; for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) k++; return k; }
   function passport() {
     stopGame();
     const got = [];
-    for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) got.push(stampHtml(c, { round: 1 }));
-    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Passport</h1><span class="chip">' + got.length + ' stamps</span></div>' +
-      (got.length ? '<div class="stamps passport">' + got.join('') + '</div>'
+    for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) got.push('<button class="pslot" data-ch="' + c + '" aria-label="' + esc(CH(c).name) + '">' + stampSVG(c) + '</button>');
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Passport</h1><span class="chip">' + got.length + (got.length === 1 ? ' stamp' : ' stamps') + '</span></div>' +
+      (got.length ? '<div class="pbook">' + got.join('') + '</div>'
         : '<p class="intro" style="--h:var(--coral)">No stamps yet. Beat a city’s boss level (level 10) to stamp your passport.</p>');
     $('#back').onclick = home;
-    app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
+    app.querySelectorAll('.pslot').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
   }
 
   // ---------- leaderboard (shared with everyone the game is shared with) ----------

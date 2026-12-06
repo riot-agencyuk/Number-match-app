@@ -314,6 +314,7 @@
   }
 
   function startLevel(cfg) {
+    if (cfg.chapter === undefined) return startGame(cfg);   // daily puzzles and Endless have no city intro
     const C = CH(cfg.chapter);
     if (cfg.level === 0 && !S.seen['ch' + cfg.chapter]) {
       S.seen['ch' + cfg.chapter] = 1; save();

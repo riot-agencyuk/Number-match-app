@@ -29,7 +29,8 @@
   function normalize() {
     if (!S.ontime) S.ontime = Object.assign({}, S.daily);
     S.frozen = S.frozen || {}; S.claimed = S.claimed || {}; S.badges = S.badges || {};
-    S.bank = S.bank || { hints: 0, adds: 0 }; S.freezes = S.freezes || 0;
+    S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.freezes = S.freezes || 0;
+    S.hday = S.hday || { d: '', used: 0, extra: 0 };
   }
   normalize();
   const onStreak = ds => !!(S.ontime[ds] || S.frozen[ds]);
@@ -44,16 +45,16 @@
   }
   const streak = () => streakInfo().n;
   const MILESTONES = [
-    { d: 3, hints: 2, adds: 1, badge: 'Warming up' },
-    { d: 7, hints: 3, adds: 2, freeze: 1, badge: 'Week warrior' },
-    { d: 14, hints: 3, adds: 3, freeze: 1, badge: 'Fortnight flame' },
-    { d: 30, hints: 5, adds: 5, freeze: 2, badge: 'Monthly master' },
-    { d: 60, hints: 6, adds: 6, freeze: 2, badge: 'Unstoppable' },
-    { d: 100, hints: 10, adds: 10, freeze: 3, badge: 'Century club' },
-    { d: 365, hints: 25, adds: 25, freeze: 5, badge: 'Year of numbers' }
+    { d: 3, daily: 1, adds: 1, badge: 'Warming up' },
+    { d: 7, daily: 1, adds: 2, freeze: 1, badge: 'Week warrior' },
+    { d: 14, adds: 3, freeze: 1, badge: 'Fortnight flame' },
+    { d: 30, daily: 1, adds: 5, freeze: 2, badge: 'Monthly master' },
+    { d: 60, adds: 6, freeze: 2, badge: 'Unstoppable' },
+    { d: 100, daily: 1, adds: 10, freeze: 3, badge: 'Century club' },
+    { d: 365, daily: 1, adds: 25, freeze: 5, badge: 'Year of numbers' }
   ];
   const MAX_FREEZES = 5;
-  const rewardText = r => [r.hints && '+' + r.hints + ' hint' + (r.hints > 1 ? 's' : ''), r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
+  const rewardText = r => [r.daily && '+' + r.daily + ' daily hint' + (r.daily > 1 ? 's' : ''), r.today && '+' + r.today + ' hints today', r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
     r.freeze && r.freeze + ' streak freeze' + (r.freeze > 1 ? 's' : '')].filter(Boolean).join(', ');
   // Missed days: spend freezes to keep the streak alive (only if every missed day can be covered).
   function applyFreezes() {
@@ -68,22 +69,29 @@
   }
   // Called when today's daily is finished on the day. Returns what was earned.
   function claimStreakRewards() {
-    const { n, start } = streakInfo(), got = { hints: 1, adds: 0, freeze: 0, badges: [] };
+    const { n, start } = streakInfo(), got = { today: 2, daily: 0, adds: 0, freeze: 0, badges: [] };
     for (const m of MILESTONES) {
       const key = m.d + '@' + start;
       if (n >= m.d && !S.claimed[key]) {
         S.claimed[key] = 1;
-        got.hints += m.hints || 0; got.adds += m.adds || 0; got.freeze += m.freeze || 0;
+        got.daily += m.daily || 0; got.adds += m.adds || 0; got.freeze += m.freeze || 0;
         if (!S.badges[m.badge]) { S.badges[m.badge] = ymd(new Date()); got.badges.push(m.badge); }
       }
     }
     // past 30 days: a freeze and 2 extra rows every 7 days
     if (n > 30 && (n - 30) % 7 === 0 && !S.claimed['w' + n + '@' + start]) { S.claimed['w' + n + '@' + start] = 1; got.freeze++; got.adds += 2; }
-    S.bank.hints += got.hints; S.bank.adds += got.adds;
+    hintDay().extra += got.today; S.bank.adds += got.adds;
     S.freezes = Math.min(MAX_FREEZES, S.freezes + got.freeze);
     save();
     return { n, got };
   }
+  // ---------- hints ----------
+  // Daily hints: a fresh allowance each day (3, plus 1 per streak milestone reached). Unused ones expire at midnight.
+  // Game hints: earned by scoring in the current game, lost when it ends.
+  const HINT_EVERY = 75;
+  function hintDay() { const td = today(); if (S.hday.d !== td) S.hday = { d: td, used: 0, extra: 0 }; return S.hday; }
+  function dailyAllowance() { const n = streak(); return 3 + MILESTONES.filter(m => m.daily && n >= m.d).reduce((a, m) => a + m.daily, 0); }
+  function dailyHintsLeft() { const h = hintDay(); return Math.max(0, dailyAllowance() + h.extra - h.used); }
   function nextMilestone(n) { return MILESTONES.find(m => m.d > n); }
   function streakPanel() {
     const n = streak(), nx = nextMilestone(n), prev = [...MILESTONES].reverse().find(m => m.d <= n), base = prev ? prev.d : 0;
@@ -93,11 +101,11 @@
       '<div class="sbody"><b>' + (doneToday ? 'Today done ✓ Come back tomorrow!' : n ? 'Play today to keep your streak!' : 'Finish today’s puzzle to start a streak') + '</b>' +
       (nx ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (nx.d - n) + ' more day' + (nx.d - n === 1 ? '' : 's') + ' to <b>' + nx.badge + '</b>: ' + rewardText(nx) + '</small>' : '<small>You’ve reached every milestone. Legend!</small>') +
       '</div></section>' +
-      '<div class="bank"><span class="chip">💡 ' + S.bank.hints + ' bonus hints</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
+      '<div class="bank"><span class="chip">💡 ' + dailyHintsLeft() + ' hints left today</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
   }
   function streakRewards() {
     const n = streak();
-    return '<p class="lbsub" style="text-align:center">Every daily puzzle earns a bonus hint. Bonus hints and rows work in any level once its own run out. A freeze saves your streak if you miss a day.</p>' +
+    return '<p class="lbsub" style="text-align:center">You get ' + dailyAllowance() + ' free hints every day (they don’t carry over), +2 more for finishing the daily puzzle. Score ' + HINT_EVERY + ' points in a game to earn a hint for that game. Bonus rows work once a level’s own run out. A freeze saves your streak if you miss a day.</p>' +
       '<h2 class="sec">Streak rewards</h2><ol class="miles">' + MILESTONES.map(m => {
         const got = !!S.badges[m.badge], cur = n >= m.d;
         return '<li class="' + (cur ? 'on' : got ? 'got' : '') + '"><span class="md">' + m.d + '</span><span class="mt"><b>' + m.badge + '</b><small>' + rewardText(m) + '</small></span><span class="ms">' + (cur ? '✓' : got ? '★' : '') + '</span></li>';
@@ -149,6 +157,7 @@
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
     '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. It only works once you’re stuck, and you only get a few.</li>' +
     '<li>Clear a whole row for a bonus. Far-apart pairs and quick combos score more.</li>' +
+    '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
     '<div class="mini"><span class="s">3</span><span class="c">5</span><span class="s">7</span></div>';
@@ -192,7 +201,7 @@
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
       '<section class="hero">' + GLOBE + '<small>' + tourName + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
-      '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + (S.bank.hints + S.bank.adds ? ' · 🎁 ' + (S.bank.hints + S.bank.adds) + ' bonuses' : '') + '</small></button>' +
+      '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + ' · 💡 ' + dailyHintsLeft() + ' hints today' + '</small></button>' +
       '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
       '<button class="card" id="pass"><small>' + passportCount() + ' stamps</small><h3>Passport</h3><small>Every city you’ve finished</small></button>' +
       '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button></div>' +
@@ -276,7 +285,7 @@
     const tries = (S.fails || {})[cfg.id] || 0, bonus = cfg.endless ? 0 : Math.min(2, Math.floor(tries / 2));
     const base = cfg.base || cfg;
     cfg = bonus ? Object.assign({}, base, { adds: base.adds + bonus, retryBonus: bonus, base }) : base;
-    G = { cfg, b: new T.Board(cfg), sel: null, hints: cfg.hints, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
+    G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, nextHint: HINT_EVERY, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
     app.innerHTML = '<div class="game">' +
@@ -284,7 +293,7 @@
       '<span class="chip" id="score">0</span></div>' +
       '<div class="goals" id="goals"></div>' +
       '<div class="boardwrap" id="wrap"><div class="board" id="board"></div></div>' +
-      '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span></button>' +
+      '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
     $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
     $('#hint').onclick = hint; $('#add').onclick = addRows;
@@ -326,10 +335,10 @@
     if (G.combo > 1) ch.push('<span class="combo">Combo ×' + mult().toFixed(2).replace(/\.?0+$/, '') + '</span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
-    const bh = !G.hints && S.bank.hints > 0, ba = !b.addsLeft && S.bank.adds > 0;
-    $('#hn').textContent = bh ? '+' + S.bank.hints : G.hints; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
-    $('#hn').classList.toggle('bonus', bh); $('#an').classList.toggle('bonus', ba);
-    $('#hint').disabled = (!G.hints && !bh) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
+    const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
+    $('#hn').textContent = G.hints + dh; $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
+    $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
+    $('#hint').disabled = (!G.hints && !dh) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
 
@@ -366,6 +375,7 @@
     G.combo = now - G.lastT < 2500 ? G.combo + 1 : 1; G.lastT = now;
     const res = b.match(i, j), pts = Math.round(res.pts * mult());
     b.score += pts; G.sel = null;
+    while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
     beep(600 + Math.min(G.combo, 6) * 80, .1); if (res.gems) setTimeout(() => beep(1320, .15), 90);
     if (res.fullRows.length) setTimeout(() => beep(990, .2, 'triangle'), 120);
     buzz(15);
@@ -401,7 +411,7 @@
   function addRows() {
     if (!G || G.over) return;
     if (G.b.findMoves(1).length) {
-      toast(G.hints || S.bank.hints ? 'There are still pairs to find. Try a hint!' : 'There are still pairs to find');
+      toast(G.hints || dailyHintsLeft() ? 'There are still pairs to find. Try a hint!' : 'There are still pairs to find');
       beep(160, .12, 'triangle'); buzz(40);
       const a = $('#add'); a.classList.remove('x'); void a.offsetWidth; a.classList.add('x');
       return;
@@ -415,12 +425,13 @@
   }
 
   function hint() {
-    if (!G || G.over || (!G.hints && !S.bank.hints)) return;
+    if (!G || G.over) return;
+    if (!G.hints && !dailyHintsLeft()) { toast('No hints left. Score ' + (G.nextHint - G.b.score) + ' more points to earn one'); return; }
     const b = G.b, mv = b.findMoves();
     if (!mv.length) { toast('No pairs: add rows'); $('#add').classList.add('pulse'); return; }
     mv.sort((x, y) => (b.cells[y[0]].g + b.cells[y[1]].g) - (b.cells[x[0]].g + b.cells[x[1]].g));
     const [p, q] = mv[0]; G.sel = null;
-    if (G.hints) G.hints--; else { S.bank.hints--; save(); }
+    if (G.hints) G.hints--; else { hintDay().used++; save(); }
     drawBoard({ [p]: 'h', [q]: 'h' }); hud();
     const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }

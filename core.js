@@ -147,6 +147,7 @@
       id: ch + '-' + lv, chapter: ch, level: lv, tour, title: C.name + ' ' + (lv + 1),
       seed: hashStr('tour:' + ch + ':' + lv), rows: 4, exp: C.exp, target, rules, adds,
       locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
+      spread: Math.min(0.97, 0.6 + 0.4 * t),
       timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
       goals, boss: kind === 'boss', hints: 3
     };
@@ -164,12 +165,12 @@
       adds: wd >= 5 ? 3 : 4,
       locks: wd >= 2 ? 0.05 + wd * 0.015 : 0,
       timer: wd === 6 ? 240 : 0,
-      goals: { gems: 5 + wd * 2 }, hints: 3
+      goals: { gems: 5 + wd * 2 }, hints: 3, spread: 0.75 + wd * 0.03
     };
   }
 
   function endlessConfig(seed) {
-    return { id: 'endless', endless: true, title: 'Endless', seed, rows: 4, target: 10, adds: 5, locks: 0, timer: 0, goals: {}, hints: 3 };
+    return { id: 'endless', endless: true, title: 'Endless', seed, rows: 4, target: 10, adds: 5, locks: 0, timer: 0, goals: {}, hints: 3, spread: 0.8 };
   }
 
   // ---------- Board ----------
@@ -189,9 +190,20 @@
     for (let attempt = 0; attempt < 60; attempt++) {
       const n = this.cfg.rows * COLS;
       const cells = [];
-      for (let i = 0; i < n; i++) cells.push({ v: 1 + Math.floor(this.rng() * 9), c: false, g: false, l: false });
+      // "spread": chance to re-roll a number that would sit right next to the same number,
+      // so equal twins aren't handed out side by side (rises with difficulty)
+      const spread = this.cfg.spread || 0;
+      for (let i = 0; i < n; i++) {
+        let v = 1 + Math.floor(this.rng() * 9);
+        for (let k = 0; k < 8 && spread && this.rng() < spread; k++) {
+          const c = i % COLS, near = [i - 1, i - COLS, c > 0 ? i - COLS - 1 : -1, c < COLS - 1 ? i - COLS + 1 : -1];
+          if (!near.some(j => j >= 0 && cells[j].v === v)) break;
+          v = 1 + Math.floor(this.rng() * 9);
+        }
+        cells.push({ v, c: false, g: false, l: false });
+      }
       this.cells = cells;
-      if (this.findMoves(99).length >= 4) break;
+      if (this.findMoves(99).length >= 3) break;
     }
     const n = this.cells.length;
     // padlocks: never adjacent to another padlock, never on row 0 of the first tiles
@@ -293,7 +305,8 @@
       for (let k = p * COLS; k < Math.min((p + 1) * COLS, this.cells.length); k++) if (!this.cells[k].c) { all = false; break; }
       if (all) fullRows.push(p);
     }
-    let pts = gap > 0 ? 4 + gap : 2;
+    // touching equal twins are the easiest find: 1 point; touching rule pairs 2; across a gap 4 + gap
+    let pts = gap > 0 ? 4 + gap : (a.v === b.v ? 1 : 2);
     pts += fullRows.length * 10;
     const empty = this.cells.every(x => x.c);
     if (empty) pts += 150;

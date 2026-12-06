@@ -32,8 +32,8 @@
     }
 
     const STEPS = [
-      { title: 'Match equal numbers', text: 'Tap two numbers that are the same, like 7 and 7, and they clear.',
-        cells: () => [4, 7, 7, 2, 9, 1, 5, 3, 8, 6].map(v => ({ v })), run: async A => { await A.tap(1); await A.tap(2); await A.clear(1, 2, '+2'); } },
+      { title: 'Match equal numbers', text: 'Tap two numbers that are the same, like 7 and 7, and they clear. Twins sitting side by side are easy, so they only score 1.',
+        cells: () => [4, 7, 7, 2, 9, 1, 5, 3, 8, 6].map(v => ({ v })), run: async A => { await A.tap(1); await A.tap(2); await A.clear(1, 2, '+1'); } },
       { title: general ? '…or numbers that fit the level’s rule' : isDefault ? '…or numbers that add up to 10' : '…or numbers that ' + label,
         text: general ? 'The rule is in the blue badge at the top of every level. Early levels use “sum to 10”, so 3 and 7 match. Equal numbers always work too.'
           : 'This level’s rule (see the blue badge). For example ' + P(0).join(' and ') + '. Equal numbers always work too.',

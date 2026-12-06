@@ -442,6 +442,7 @@
 
   // Glowing line that draws itself between the two matched tiles, then fades.
   function drawLink(i, j) {
+    if (i > j) { const t = i; i = j; j = t; }   // the connection always runs in reading order, whichever tile was tapped first
     const svg = $('#links'), bd = $('#board'), A = bd.children[i], B = bd.children[j];
     if (!svg || !A || !B) return;
     const o = svg.getBoundingClientRect(), ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();

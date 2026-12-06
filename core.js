@@ -34,20 +34,77 @@
     { name: 'New York', country: 'USA', hue: '#3d5a80', mech: { vary: 1, locks: 1 }, intro: 'The target changes every level. Read it first!' },
     { name: 'Reykjavík', country: 'Iceland', hue: '#4ea8de', mech: { locks: 2, lean: 2 }, intro: 'Frozen: many locks, very few extra rows.' },
     { name: 'Cape Town', country: 'South Africa', hue: '#ee6c4d', mech: { vary: 1, timer: 1, locks: 1 }, intro: 'Everything at once.' },
-    { name: 'Antarctica', country: 'The Ice', hue: '#7fb7be', mech: { vary: 1, timer: 1, locks: 2, lean: 2 }, intro: 'The final expedition. Only masters return.' }
+    { name: 'Antarctica', country: 'The Ice', hue: '#7fb7be', mech: { vary: 1, timer: 1, locks: 2, lean: 2 }, intro: 'The final expedition. Only masters return.' },
+    // ----- World Tour II: every level has its own maths rule -----
+    { tour: 2, name: 'Dublin', country: 'Ireland', hue: '#2f9e6a', mech: { fam: ['sum'] }, intro: 'Tour II begins! Every level has its own maths rule. Here: new sums from 11 to 15.' },
+    { tour: 2, name: 'Paris', country: 'France', hue: '#3d5a80', mech: { fam: ['diff'] }, intro: 'Differences: match numbers that are a set distance apart, like 2 and 5 (differ by 3).' },
+    { tour: 2, name: 'Rome', country: 'Italy', hue: '#c1666b', mech: { fam: ['sum', 'diff'], locks: 1 }, intro: 'Sums one level, differences the next. Mind the padlocks.' },
+    { tour: 2, name: 'Athens', country: 'Greece', hue: '#4ea8de', mech: { fam: ['diff'], timer: 1 }, intro: 'Bigger differences against the clock.' },
+    { tour: 2, name: 'Petra', country: 'Jordan', hue: '#d9822b', mech: { fam: ['double', 'half'] }, intro: 'Doubles: one number is twice the other, like 3 and 6. Or the other way: 4 and 2.' },
+    { tour: 2, name: 'Dubai', country: 'UAE', hue: '#c9a227', mech: { fam: ['prod'] }, intro: 'Times tables: pairs multiply to the target, like 3 × 4 = 12.' },
+    { tour: 2, name: 'Zanzibar', country: 'Tanzania', hue: '#2a9d8f', mech: { fam: ['mult'] }, intro: 'Multiples: the sum must be in a times table, like 4 + 5 = 9 for the 3s.' },
+    { tour: 2, name: 'Hanoi', country: 'Vietnam', hue: '#bc4b51', mech: { fam: ['sum', 'diff', 'prod', 'mult'], locks: 1 }, intro: 'Any rule can appear. Read the badge before every level.' },
+    { tour: 2, name: 'Seoul', country: 'South Korea', hue: '#577590', mech: { fam: ['sum', 'diff'], two: 1, locks: 1, lean: 1 }, intro: 'Two rules at once: a pair is good if it fits either one.' },
+    { tour: 2, name: 'Auckland', country: 'New Zealand', hue: '#06a77d', mech: { fam: ['prod', 'double'], timer: 1 }, intro: 'Times tables at speed.' },
+    { tour: 2, name: 'Honolulu', country: 'USA', hue: '#ee6c4d', mech: { fam: ['mult', 'diff'], locks: 2 }, intro: 'Multiples and differences behind heavy locks.' },
+    { tour: 2, name: 'Lima', country: 'Peru', hue: '#e76f51', mech: { fam: ['sum', 'diff', 'prod', 'mult', 'double'], two: 1, timer: 1 }, intro: 'Two random rules per level, on the clock.' },
+    { tour: 2, name: 'Havana', country: 'Cuba', hue: '#118ab2', mech: { fam: ['diff', 'prod', 'mult'], locks: 2, lean: 2 }, intro: 'Hard rules, heavy locks, very few extra rows.' },
+    { tour: 2, name: 'Vancouver', country: 'Canada', hue: '#d62839', mech: { fam: ['sum', 'diff', 'prod', 'mult', 'double'], two: 1, timer: 1, locks: 1, lean: 1 }, intro: 'Everything you have learned, all mixed up.' },
+    { tour: 2, name: 'Ushuaia', country: 'Argentina', hue: '#7fb7be', mech: { fam: ['diff', 'prod', 'mult', 'double'], timer: 1, locks: 2, lean: 2 }, intro: 'The end of the world. The ultimate maths master test.' }
   ];
+  const TOUR1 = 15;
+
+  // ---------- Maths rules ----------
+  // A pair always matches if the numbers are equal; otherwise it must satisfy one of the level's rules.
+  const RULES = {
+    sum: { ok: (r, a, b) => a + b === r.n, label: r => 'sum to ' + r.n, picks: [11, 12, 13, 14, 15, 9, 8] },
+    diff: { ok: (r, a, b) => Math.abs(a - b) === r.n, label: r => 'differ by ' + r.n, picks: [1, 2, 3, 4, 5, 6] },
+    prod: { ok: (r, a, b) => a * b === r.n, label: r => 'multiply to ' + r.n, picks: [12, 18, 24, 8, 6, 36, 16] },
+    mult: { ok: (r, a, b) => (a + b) % r.n === 0, label: r => 'sum is a multiple of ' + r.n, picks: [3, 4, 5, 6, 7] },
+    double: { ok: (r, a, b) => a === 2 * b || b === 2 * a, label: () => 'one is double the other', picks: [2] },
+    half: { ok: (r, a, b) => a === 2 * b || b === 2 * a || a + b === 10, label: () => 'one is double, or sum to 10', picks: [2] }
+  };
+  function ruleOk(r, a, b) { return RULES[r.t].ok(r, a, b); }
+  function rulesLabel(rules) { return '= or ' + rules.map(r => RULES[r.t].label(r)).join(' or '); }
+  function ruleExamples(rules) {
+    const out = [];
+    for (let a = 1; a <= 9; a++) for (let b = a + 1; b <= 9; b++) if (rules.some(r => ruleOk(r, a, b))) out.push(a + ' & ' + b);
+    return out;
+  }
+  function pickRules(m, ch, lv, t) {
+    const rng = mulberry32(hashStr('rule:' + ch + ':' + lv));
+    const famPick = () => m.fam[Math.floor(rng() * m.fam.length)];
+    const one = (fam) => {
+      const P = RULES[fam].picks;
+      // harder picks (later in the list) unlock as difficulty rises
+      const span = Math.max(2, Math.ceil(P.length * (0.45 + t * 0.55)));
+      return { t: fam, n: P[(lv * 3 + Math.floor(rng() * span)) % span] };
+    };
+    let fam = m.fam.length > 1 ? m.fam[lv % m.fam.length] : m.fam[0];
+    if (m.fam.length > 2) fam = famPick();
+    const rules = [one(fam)];
+    if (m.two) {
+      let f2 = famPick(), guard = 0, r2 = one(f2);
+      while (guard++ < 10 && (f2 === fam && r2.n === rules[0].n)) { f2 = famPick(); r2 = one(f2); }
+      rules.push(r2);
+    }
+    return rules;
+  }
   const LEVELS_PER_CHAPTER = 10;
   // goal pattern per level slot in a chapter
   const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'rows', 'gems', 'score', 'boss'];
 
   function levelConfig(ch, lv) {
     const C = CHAPTERS[ch], m = C.mech;
-    const d = ch * LEVELS_PER_CHAPTER + lv;           // 0..149
-    const t = d / 149;
+    const tour = C.tour || 1;
+    const k = (tour === 2 ? ch - TOUR1 : ch) * LEVELS_PER_CHAPTER + lv; // 0..149 within the tour
+    const t = tour === 2 ? 0.3 + 0.7 * k / 149 : k / 149;              // Tour II starts harder
+    const d = Math.round(t * 149);
     let adds = Math.max(2, 5 - Math.floor(d / 40) - (m.lean || 0));
     const kind = (ch === 0 && lv === 1) ? 'gems' : PATTERN[lv];
     let target = m.target || 10;
     if (m.vary) target = [10, 11, 12, 9, 11][(lv + ch) % 5];
+    const rules = m.fam ? pickRules(m, ch, lv, t) : [{ t: 'sum', n: target }];
     const goals = {};
     const gemN = Math.round(4 + t * 10);
     const scoreN = Math.round((70 + t * 260) / 10) * 10;
@@ -57,10 +114,10 @@
     if (kind === 'rows') goals.rows = rowsN;
     if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
     return {
-      id: ch + '-' + lv, chapter: ch, level: lv, title: C.name + ' ' + (lv + 1),
-      seed: hashStr('tour:' + ch + ':' + lv), rows: 4, target, adds,
+      id: ch + '-' + lv, chapter: ch, level: lv, tour, title: C.name + ' ' + (lv + 1),
+      seed: hashStr('tour:' + ch + ':' + lv), rows: 4, target, rules, adds,
       locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
-      timer: m.timer ? Math.max(120, 300 - lv * 12 - ch * 4) : 0,
+      timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
       goals, boss: kind === 'boss', hints: 3
     };
   }
@@ -89,6 +146,7 @@
   function Board(cfg) {
     this.cfg = cfg;
     this.target = cfg.target || 10;
+    this.rules = cfg.rules || [{ t: 'sum', n: this.target }];
     this.rng = mulberry32(cfg.seed >>> 0);
     this.cells = [];
     this.addsLeft = cfg.adds;
@@ -141,7 +199,7 @@
     }
     return out;
   };
-  Board.prototype.valuesMatch = function (a, b) { return a === b || a + b === this.target; };
+  Board.prototype.valuesMatch = function (a, b) { return a === b || this.rules.some(r => ruleOk(r, a, b)); };
   Board.prototype.live = function (i) { const x = this.cells[i]; return x && !x.c; };
 
   // Returns gap (number of cleared tiles skipped) if i and j see each other, else -1
@@ -239,6 +297,6 @@
   Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };
   Board.prototype.gemsOnBoard = function () { return this.cells.filter(x => x.g && !x.c).length; };
 
-  const api = { COLS, CHAPTERS, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
+  const api = { COLS, CHAPTERS, TOUR1, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tenfold = api;
 })(this);

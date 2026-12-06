@@ -7,6 +7,7 @@ Stuck? **Add rows** copies every remaining number to the bottom — but you only
 ## What's inside
 - **World tour:** 15 cities × 10 levels (150 levels), each city adds a twist:
   gems to collect, padlocked tiles, new target sums (9, 11, 12), a countdown timer, fewer extra rows, and a boss level per city.
+- **World Tour II (Maths masters):** unlocks after Antarctica. 15 new cities where every level has its own rule: new sums (11–15), differences, times tables, multiples, doubles, and later two rules at once.
 - **Daily challenge** with a calendar, streak counter and monthly Bronze/Silver/Gold trophies. Gets harder Monday → Sunday; catch up on missed days.
 - **Endless mode** with a best score.
 - Combos, distance bonuses, row-clear bonuses, 1–3 stars per level, hints.

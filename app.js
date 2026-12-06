@@ -64,7 +64,8 @@
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
     '<li>Stuck? <b>Add rows</b> copies every remaining number to the bottom. You only get a few.</li>' +
     '<li>Clear a whole row for a bonus. Far-apart pairs and quick combos score more.</li>' +
-    '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li></ol>' +
+    '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
+    '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
     '<div class="mini"><span class="s">3</span><span class="c">5</span><span class="s">7</span></div>';
   function help() { modal('<h2>How to play</h2>' + RULES + '<div class="row"><button class="btn" id="ok">Got it</button></div>', () => {}); $('#ok').onclick = closeModal; }
   function settings() {
@@ -90,20 +91,25 @@
   function home() {
     stopGame();
     const [nc, nl] = nextLevel(), C = T.CHAPTERS[nc], td = today();
-    const stamps = T.CHAPTERS.map((c, i) => {
+    const T1 = T.TOUR1, inT2 = nc >= T1, stopN = inT2 ? nc - T1 + 1 : nc + 1;
+    const stampsAll = T.CHAPTERS.map((c, i) => {
       const open = lvUnlocked(i, 0);
       return '<button class="stamp' + (open ? '' : ' locked') + '" style="--h:' + c.hue + '" data-ch="' + i + '"' + (open ? '' : ' disabled') + '>' +
-        '<small>Stop ' + (i + 1) + ' · ' + c.country + '</small><h3>' + c.name + '</h3>' +
+        '<small>Stop ' + (i % T1 + 1) + ' · ' + c.country + '</small><h3>' + c.name + '</h3>' +
         '<span class="st">' + (open ? '★ ' + chStars(i) + '/' + NLV * 3 : 'Locked') + '</span></button>';
-    }).join('');
+    });
+    const t1Done = S.stars[(T1 - 1) + '-' + (NLV - 1)];
     app.innerHTML =
       '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
-      '<section class="hero">' + GLOBE + '<small>World tour · stop ' + (nc + 1) + ' of ' + NCH + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
+      '<section class="hero">' + GLOBE + '<small>' + (inT2 ? 'World Tour II' : 'World tour') + ' · stop ' + stopN + ' of ' + T1 + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
       '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>Streak: ' + streak() + ' day' + (streak() === 1 ? '' : 's') + '</small></button>' +
       '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button></div>' +
-      '<h2 class="sec">World tour</h2><div class="stamps">' + stamps + '</div>';
+      '<h2 class="sec">World tour</h2><div class="stamps">' + stampsAll.slice(0, T1).join('') + '</div>' +
+      '<h2 class="sec">World Tour II · Maths masters</h2>' +
+      (t1Done ? '' : '<p class="intro" style="--h:var(--teal)">Finish Antarctica to unlock 15 new cities where every level has its own maths rule.</p>') +
+      '<div class="stamps">' + stampsAll.slice(T1).join('') + '</div>';
     $('#go').onclick = () => startLevel(T.levelConfig(nc, nl));
     $('#daily').onclick = () => daily(0);
     $('#endless').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
@@ -122,7 +128,7 @@
         (boss ? 'B' : l + 1) + '<small>' + (open ? '★'.repeat(s) || '·' : '🔒') + '</small></button>';
     }
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>' + C.name + '</h1><span class="chip">★ ' + chStars(c) + '/' + NLV * 3 + '</span></div>' +
-      '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level.</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
+      '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level.' + (C.tour === 2 ? ' Check each level’s rule before you play.' : '') + '</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
     $('#back').onclick = home;
     app.querySelectorAll('.lv').forEach(b => b.onclick = () => startLevel(T.levelConfig(c, +b.dataset.l)));
   }
@@ -195,6 +201,13 @@
       if (G.time <= 0) lose('Time’s up!');
     }, 1000);
     drawBoard(); hud(); checkStuck();
+    if (cfg.tour === 2) ruleCard(cfg);
+  }
+  function ruleCard(cfg) {
+    const ex = T.ruleExamples(cfg.rules).slice(0, 6).join(', ');
+    modal('<small>' + cfg.title + '</small><h2>This level’s rule</h2><p style="font-size:20px;color:var(--ink);font-weight:800">Match numbers that are equal, or that ' +
+      T.rulesLabel(cfg.rules).slice(5) + '.</p><p>Examples: ' + ex + '</p><div class="row"><button class="btn" id="ok">Start</button></div>');
+    $('#ok').onclick = closeModal;
   }
 
   function goalsMet() {
@@ -205,7 +218,7 @@
 
   function hud(bumpKey) {
     const b = G.b, g = G.cfg.goals, ch = [];
-    ch.push('<span class="chip tgt">= or sum ' + b.target + '</span>');
+    ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
     if (g.gems) ch.push('<span class="chip' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + '</span>');
     if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
     if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
@@ -241,7 +254,7 @@
     const a = G.sel;
     if (b.canPair(a, i)) return doMatch(a, i);
     if (b.valuesMatch(b.cells[a].v, x.v)) toast('Not connected: something is in the way');
-    else toast('Equal, or add up to ' + b.target);
+    else toast('Must be ' + T.rulesLabel(b.rules).replace('= or', 'equal, or'));
     beep(160, .12, 'triangle'); buzz(40);
     G.sel = null; drawBoard({ [a]: 'x', [i]: 'x' });
   }
@@ -310,8 +323,10 @@
     else {
       S.stars[cfg.id] = Math.max(S.stars[cfg.id] || 0, stars);
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
-      else if (cfg.chapter < NCH - 1) { next = [cfg.chapter + 1, 0]; title = T.CHAPTERS[cfg.chapter].name + ' stamped!'; }
-      else title = 'World tour complete!';
+      else if (cfg.chapter < NCH - 1) {
+        next = [cfg.chapter + 1, 0];
+        title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked' : T.CHAPTERS[cfg.chapter].name + ' stamped!';
+      } else title = 'Maths master! Both tours complete';
     }
     save();
     setTimeout(() => {

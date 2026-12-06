@@ -147,7 +147,7 @@
       id: ch + '-' + lv, chapter: ch, level: lv, tour, title: C.name + ' ' + (lv + 1),
       seed: hashStr('tour:' + ch + ':' + lv), rows: 4, exp: C.exp, target, rules, adds,
       locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
-      spread: Math.min(0.97, 0.6 + 0.4 * t),
+      twins: tour === 1 && ch < 3 ? 0.08 : 0,
       timer: m.timer ? Math.max(120, 300 - lv * 12 - (ch % TOUR1) * 4 - (tour === 2 ? 20 : 0)) : 0,
       goals, boss: kind === 'boss', hints: 3
     };
@@ -165,12 +165,12 @@
       adds: wd >= 5 ? 3 : 4,
       locks: wd >= 2 ? 0.05 + wd * 0.015 : 0,
       timer: wd === 6 ? 240 : 0,
-      goals: { gems: 5 + wd * 2 }, hints: 3, spread: 0.75 + wd * 0.03
+      goals: { gems: 5 + wd * 2 }, hints: 3
     };
   }
 
   function endlessConfig(seed) {
-    return { id: 'endless', endless: true, title: 'Endless', seed, rows: 4, target: 10, adds: 5, locks: 0, timer: 0, goals: {}, hints: 3, spread: 0.8 };
+    return { id: 'endless', endless: true, title: 'Endless', seed, rows: 4, target: 10, adds: 5, locks: 0, timer: 0, goals: {}, hints: 3 };
   }
 
   // ---------- Board ----------
@@ -188,23 +188,29 @@
   Board.prototype.generate = function () {
     // retry until the opening has a fair number of moves
     for (let attempt = 0; attempt < 60; attempt++) {
-      const n = this.cfg.rows * COLS;
-      const cells = [];
-      // "spread": chance to re-roll a number that would sit right next to the same number,
-      // so equal twins aren't handed out side by side (rises with difficulty)
-      const spread = this.cfg.spread || 0;
-      for (let i = 0; i < n; i++) {
-        let v = 1 + Math.floor(this.rng() * 9);
-        for (let k = 0; k < 8 && spread && this.rng() < spread; k++) {
-          const c = i % COLS, near = [i - 1, i - COLS, c > 0 ? i - COLS - 1 : -1, c < COLS - 1 ? i - COLS + 1 : -1];
-          if (!near.some(j => j >= 0 && cells[j].v === v)) break;
-          v = 1 + Math.floor(this.rng() * 9);
-        }
-        cells.push({ v, c: false, g: false, l: false });
-      }
-      this.cells = cells;
+      this.cells = this.deal(this.cfg.rows * COLS);
       if (this.findMoves(99).length >= 3) break;
     }
+    this.placeExtras();
+  };
+  Board.prototype.deal = function (n) {
+    const cells = [];
+    // Equal twins are never dealt touching each other (side, above, diagonal, or across a row end),
+    // except for a small allowance ("twins") in the very first cities so beginners get a few easy finds.
+    const allow = this.cfg.twins || 0;
+    for (let i = 0; i < n; i++) {
+      const c = i % COLS, near = [i - 1, i - COLS, c > 0 ? i - COLS - 1 : -1, c < COLS - 1 ? i - COLS + 1 : -1].filter(j => j >= 0);
+      const taken = new Set(near.map(j => cells[j].v));
+      let v = 1 + Math.floor(this.rng() * 9);
+      if (taken.has(v) && !(this.rng() < allow)) {
+        const free = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(x => !taken.has(x));
+        v = free[Math.floor(this.rng() * free.length)];
+      }
+      cells.push({ v, c: false, g: false, l: false });
+    }
+    return cells;
+  };
+  Board.prototype.placeExtras = function () {
     const n = this.cells.length;
     // padlocks: never adjacent to another padlock, never on row 0 of the first tiles
     if (this.cfg.locks) {
@@ -333,8 +339,7 @@
   };
   // Board cleared but the level goes on: deal a fresh set of tiles.
   Board.prototype.refill = function () {
-    this.cells = [];
-    for (let i = 0; i < this.cfg.rows * COLS; i++) this.cells.push({ v: 1 + Math.floor(this.rng() * 9), c: false, g: false, l: false });
+    this.cells = this.deal(this.cfg.rows * COLS);
     if (this.gemsPending > 0) { const k = Math.min(this.gemsPending, 4); this.placeGems(0, this.cells.length, k); this.gemsPending -= k; }
   };
   Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };

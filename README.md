@@ -1,0 +1,21 @@
+# Tenfold World Tour
+
+A number-matching puzzle: tap two numbers that are **equal** or **add up to the target** (usually 10).
+They must touch (side, up/down, diagonal), have only cleared tiles between them, or run from the end of one row to the start of the next.
+Stuck? **Add rows** copies every remaining number to the bottom — but you only get a few.
+
+## What's inside
+- **World tour:** 15 cities × 10 levels (150 levels), each city adds a twist:
+  gems to collect, padlocked tiles, new target sums (9, 11, 12), a countdown timer, fewer extra rows, and a boss level per city.
+- **Daily challenge** with a calendar, streak counter and monthly Bronze/Silver/Gold trophies. Gets harder Monday → Sunday; catch up on missed days.
+- **Endless mode** with a best score.
+- Combos, distance bonuses, row-clear bonuses, 1–3 stars per level, hints.
+
+## Play
+Open `index.html` in a browser, or host the folder (e.g. GitHub Pages) and use "Add to Home Screen" — it works offline after the first visit.
+Progress is saved in the browser.
+
+## Files
+- `core.js` – rules, board and level generation (no DOM; runs in Node)
+- `app.js` – screens and game loop
+- `tools/simulate.js` – a bot plays every level to check the difficulty curve: `node tools/simulate.js`

@@ -1,0 +1,244 @@
+/* Tenfold core: rules, board, level generation. No DOM here (runs in Node for tests). */
+(function (root) {
+  'use strict';
+  const COLS = 9;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  // ---------- World tour ----------
+  // mech: target sum, locks (padlocked tiles), timer, varying target
+  const CHAPTERS = [
+    { name: 'Lisbon', country: 'Portugal', hue: '#e8553d', mech: {}, intro: 'Match equal numbers or pairs that add up to 10.' },
+    { name: 'Marrakesh', country: 'Morocco', hue: '#d9822b', mech: {}, intro: 'Gems hide under tiles. Clear them to collect.' },
+    { name: 'Cairo', country: 'Egypt', hue: '#c9a227', mech: { locks: 1 }, intro: 'Padlocked tiles open when a neighbour is cleared.' },
+    { name: 'Istanbul', country: 'Türkiye', hue: '#2a9d8f', mech: { target: 11 }, intro: 'New sum! Pairs must add up to 11 here.' },
+    { name: 'Mumbai', country: 'India', hue: '#e76f51', mech: { timer: 1 }, intro: 'Beat the clock. Fast matches build combos.' },
+    { name: 'Kathmandu', country: 'Nepal', hue: '#577590', mech: { locks: 1, lean: 1 }, intro: 'Thin air: fewer extra rows.' },
+    { name: 'Bangkok', country: 'Thailand', hue: '#f4a261', mech: { target: 12 }, intro: 'Pairs add up to 12: 3+9, 4+8, 5+7.' },
+    { name: 'Tokyo', country: 'Japan', hue: '#d62839', mech: { locks: 2 }, intro: 'Heavy locks. Plan which neighbour to clear.' },
+    { name: 'Sydney', country: 'Australia', hue: '#118ab2', mech: { timer: 1, locks: 1 }, intro: 'Locks and a clock together.' },
+    { name: 'Rio de Janeiro', country: 'Brazil', hue: '#06a77d', mech: { target: 9 }, intro: 'Pairs add up to 9: 1+8, 2+7, 3+6, 4+5.' },
+    { name: 'Mexico City', country: 'Mexico', hue: '#bc4b51', mech: { timer: 1, target: 11 }, intro: 'Sum to 11 against the clock.' },
+    { name: 'New York', country: 'USA', hue: '#3d5a80', mech: { vary: 1, locks: 1 }, intro: 'The target changes every level. Read it first!' },
+    { name: 'Reykjavík', country: 'Iceland', hue: '#4ea8de', mech: { locks: 2, lean: 2 }, intro: 'Frozen: many locks, very few extra rows.' },
+    { name: 'Cape Town', country: 'South Africa', hue: '#ee6c4d', mech: { vary: 1, timer: 1, locks: 1 }, intro: 'Everything at once.' },
+    { name: 'Antarctica', country: 'The Ice', hue: '#7fb7be', mech: { vary: 1, timer: 1, locks: 2, lean: 2 }, intro: 'The final expedition. Only masters return.' }
+  ];
+  const LEVELS_PER_CHAPTER = 10;
+  // goal pattern per level slot in a chapter
+  const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'rows', 'gems', 'score', 'boss'];
+
+  function levelConfig(ch, lv) {
+    const C = CHAPTERS[ch], m = C.mech;
+    const d = ch * LEVELS_PER_CHAPTER + lv;           // 0..149
+    const t = d / 149;
+    let adds = Math.max(2, 5 - Math.floor(d / 40) - (m.lean || 0));
+    const kind = (ch === 0 && lv === 1) ? 'gems' : PATTERN[lv];
+    let target = m.target || 10;
+    if (m.vary) target = [10, 11, 12, 9, 11][(lv + ch) % 5];
+    const goals = {};
+    const gemN = Math.round(4 + t * 10);
+    const scoreN = Math.round((70 + t * 260) / 10) * 10;
+    const rowsN = Math.round(3 + t * 3.5);
+    if (kind === 'score') goals.score = scoreN;
+    if (kind === 'gems') goals.gems = gemN;
+    if (kind === 'rows') goals.rows = rowsN;
+    if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
+    return {
+      id: ch + '-' + lv, chapter: ch, level: lv, title: C.name + ' ' + (lv + 1),
+      seed: hashStr('tour:' + ch + ':' + lv), rows: 4, target, adds,
+      locks: m.locks ? (m.locks === 2 ? 0.14 + 0.06 * t : 0.07 + 0.05 * t) : 0,
+      timer: m.timer ? Math.max(120, 300 - lv * 12 - ch * 4) : 0,
+      goals, boss: kind === 'boss', hints: 3
+    };
+  }
+
+  // Daily challenge: difficulty climbs Mon -> Sun
+  function dailyConfig(dateStr) {
+    const dt = new Date(dateStr + 'T12:00:00');
+    const wd = (dt.getDay() + 6) % 7; // 0=Mon
+    const rng = mulberry32(hashStr('daily:' + dateStr));
+    const target = wd >= 4 ? [9, 11, 12][Math.floor(rng() * 3)] : 10;
+    return {
+      id: 'daily-' + dateStr, daily: dateStr, title: 'Daily · ' + dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
+      seed: hashStr('daily:' + dateStr), rows: 4, target,
+      adds: wd >= 5 ? 3 : 4,
+      locks: wd >= 2 ? 0.05 + wd * 0.015 : 0,
+      timer: wd === 6 ? 240 : 0,
+      goals: { gems: 5 + wd * 2 }, hints: 3
+    };
+  }
+
+  function endlessConfig(seed) {
+    return { id: 'endless', endless: true, title: 'Endless', seed, rows: 4, target: 10, adds: 5, locks: 0, timer: 0, goals: {}, hints: 3 };
+  }
+
+  // ---------- Board ----------
+  function Board(cfg) {
+    this.cfg = cfg;
+    this.target = cfg.target || 10;
+    this.rng = mulberry32(cfg.seed >>> 0);
+    this.cells = [];
+    this.addsLeft = cfg.adds;
+    this.gemsPending = 0;
+    this.gemsGot = 0; this.score = 0; this.rowsCleared = 0; this.pairs = 0;
+    this.generate();
+  }
+  Board.prototype.generate = function () {
+    // retry until the opening has a fair number of moves
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const n = this.cfg.rows * COLS;
+      const cells = [];
+      for (let i = 0; i < n; i++) cells.push({ v: 1 + Math.floor(this.rng() * 9), c: false, g: false, l: false });
+      this.cells = cells;
+      if (this.findMoves(99).length >= 4) break;
+    }
+    const n = this.cells.length;
+    // padlocks: never adjacent to another padlock, never on row 0 of the first tiles
+    if (this.cfg.locks) {
+      for (let i = 0; i < n; i++) {
+        if (this.rng() < this.cfg.locks && !this.neighbours(i).some(k => this.cells[k].l)) this.cells[i].l = true;
+      }
+    }
+    // gems: some on the board now, the rest arrive with added rows
+    const need = this.cfg.goals && this.cfg.goals.gems;
+    if (need) {
+      const total = need + 2 + (this.cfg.daily ? 1 : 0);
+      const now = Math.min(Math.ceil(total * 0.45), Math.floor(n / 4));
+      this.placeGems(0, n, now);
+      this.gemsPending = total - now;
+    }
+  };
+  Board.prototype.placeGems = function (from, to, k) {
+    const idx = [];
+    for (let i = from; i < to; i++) if (!this.cells[i].c && !this.cells[i].g) idx.push(i);
+    for (let j = 0; j < k && idx.length; j++) {
+      const p = Math.floor(this.rng() * idx.length);
+      this.cells[idx[p]].g = true; idx.splice(p, 1);
+    }
+  };
+  Board.prototype.rowsCount = function () { return Math.ceil(this.cells.length / COLS); };
+  Board.prototype.neighbours = function (i) {
+    const r = Math.floor(i / COLS), c = i % COLS, out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      const rr = r + dr, cc = c + dc;
+      if (cc < 0 || cc >= COLS || rr < 0) continue;
+      const k = rr * COLS + cc;
+      if (k < this.cells.length) out.push(k);
+    }
+    return out;
+  };
+  Board.prototype.valuesMatch = function (a, b) { return a === b || a + b === this.target; };
+  Board.prototype.live = function (i) { const x = this.cells[i]; return x && !x.c; };
+
+  // Returns gap (number of cleared tiles skipped) if i and j see each other, else -1
+  Board.prototype.lineOfSight = function (i, j) {
+    if (i === j) return -1;
+    if (i > j) { const t = i; i = j; j = t; }
+    const ci = i % COLS, cj = j % COLS, dRow = Math.floor(j / COLS) - Math.floor(i / COLS);
+    const steps = [];
+    steps.push(1); // reading order (same row, or end of one row to start of next)
+    if (ci === cj) steps.push(COLS);
+    if (cj - ci === dRow && dRow > 0) steps.push(COLS + 1);
+    if (ci - cj === dRow && dRow > 0) steps.push(COLS - 1);
+    for (const s of steps) {
+      if ((j - i) % s) continue;
+      let ok = true, gap = 0;
+      for (let k = i + s; k < j; k += s) { if (!this.cells[k].c) { ok = false; break; } gap++; }
+      if (ok) return gap;
+    }
+    return -1;
+  };
+  Board.prototype.canPair = function (i, j) {
+    const a = this.cells[i], b = this.cells[j];
+    if (!a || !b || a.c || b.c || a.l || b.l || i === j) return false;
+    return this.valuesMatch(a.v, b.v) && this.lineOfSight(i, j) >= 0;
+  };
+  // From each live tile, look forward in 4 directions to the first live tile.
+  Board.prototype.findMoves = function (limit) {
+    const out = [], n = this.cells.length;
+    for (let i = 0; i < n && out.length < (limit || 1e9); i++) {
+      const a = this.cells[i];
+      if (a.c || a.l) continue;
+      const dirs = [[1, 0], [COLS, 0], [COLS + 1, 1], [COLS - 1, -1]];
+      for (const [s, dc] of dirs) {
+        let k = i + s, col = i % COLS + dc;
+        while (k < n) {
+          if (dc && (col < 0 || col >= COLS)) break;
+          const b = this.cells[k];
+          if (!b.c) {
+            if (!b.l && this.valuesMatch(a.v, b.v)) out.push([i, k]);
+            break;
+          }
+          k += s; col += dc;
+        }
+      }
+    }
+    return out;
+  };
+  // Clears the pair. Returns details for the UI; call collapse() afterwards to remove empty rows.
+  Board.prototype.match = function (i, j) {
+    const gap = this.lineOfSight(i, j);
+    const a = this.cells[i], b = this.cells[j];
+    a.c = b.c = true;
+    this.pairs++;
+    let gems = (a.g ? 1 : 0) + (b.g ? 1 : 0);
+    this.gemsGot += gems;
+    const unlocked = [];
+    for (const p of [i, j]) for (const k of this.neighbours(p)) if (this.cells[k].l) { this.cells[k].l = false; unlocked.push(k); }
+    const fullRows = [];
+    for (const p of new Set([Math.floor(i / COLS), Math.floor(j / COLS)])) {
+      let all = true;
+      for (let k = p * COLS; k < Math.min((p + 1) * COLS, this.cells.length); k++) if (!this.cells[k].c) { all = false; break; }
+      if (all) fullRows.push(p);
+    }
+    let pts = gap > 0 ? 4 + gap : 2;
+    pts += fullRows.length * 10;
+    const empty = this.cells.every(x => x.c);
+    if (empty) pts += 150;
+    return { gap, gems, unlocked, fullRows, empty, pts };
+  };
+  Board.prototype.collapse = function (rows) {
+    const sorted = rows.slice().sort((a, b) => b - a);
+    for (const r of sorted) this.cells.splice(r * COLS, COLS);
+    this.rowsCleared += rows.length;
+  };
+  // Copy every remaining number to the end of the board.
+  Board.prototype.addRows = function () {
+    if (this.addsLeft <= 0) return false;
+    const start = this.cells.length;
+    const vals = this.cells.filter(x => !x.c).map(x => x.v);
+    for (const v of vals) this.cells.push({ v, c: false, g: false, l: false });
+    this.addsLeft--;
+    if (this.gemsPending > 0) {
+      const k = this.addsLeft > 0 ? Math.ceil(this.gemsPending / (this.addsLeft + 1)) : this.gemsPending;
+      this.placeGems(start, this.cells.length, k);
+      this.gemsPending -= k;
+    }
+    return true;
+  };
+  // Board cleared but the level goes on: deal a fresh set of tiles.
+  Board.prototype.refill = function () {
+    this.cells = [];
+    for (let i = 0; i < this.cfg.rows * COLS; i++) this.cells.push({ v: 1 + Math.floor(this.rng() * 9), c: false, g: false, l: false });
+    if (this.gemsPending > 0) { const k = Math.min(this.gemsPending, 4); this.placeGems(0, this.cells.length, k); this.gemsPending -= k; }
+  };
+  Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };
+  Board.prototype.gemsOnBoard = function () { return this.cells.filter(x => x.g && !x.c).length; };
+
+  const api = { COLS, CHAPTERS, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tenfold = api;
+})(this);

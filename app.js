@@ -259,6 +259,7 @@
     $('#evt').onclick = () => eventsPage(); $('#awd').onclick = () => awardsPage();
     app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
     if (!S.seen.rules) { S.seen.rules = 1; save(); help(); }
+    checkAwards(400);
   }
 
   function chapter(c) {
@@ -401,7 +402,7 @@
       $('#stay').onclick = closeModal; $('#leave').onclick = () => { saveGame(); back(); };
     };
     if (cfg.timer) G.tick = setInterval(() => {
-      if (!G || G.over || document.hidden || $('#modal')) return;
+      if (!G || G.over || document.hidden || $('#modal') || $('#pop')) return;
       G.time--; hud();
       if (G.time % 5 === 0) saveGame();
       if (G.time <= 10 && G.time > 0) beep(880, .05, 'square', .03);
@@ -612,6 +613,7 @@
       }
     }
     save(); if (earned) award(earned);
+    checkAwards(stamped ? 2200 : 900);
     const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
       (earned ? '<br>+' + earned + ' leaderboard points' : '') + '</p>';
     if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
@@ -642,6 +644,7 @@
     G.over = true; hud(); clearSave('endless');
     const s = G.b.score, rec = s > S.best; if (rec) { S.best = s; save(); }
     if (s >= 4) award(Math.floor(s / 4));
+    checkAwards(700);
     modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
     $('#out').onclick = home; $('#again').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
   }
@@ -774,9 +777,9 @@
       if (k.adds) S.bank.adds += k.adds;
       if (k.freeze) S.freezes = Math.min(MAX_FREEZES, S.freezes + k.freeze);
       if (k.pts) award(k.pts);
-      if (k.trophy) { S.trophies = S.trophies || {}; S.trophies[S.ev.wk] = e.id; }
-      const msg = '🎁 ' + k.n + ' ' + e.item + 's! ' + evRewardText(k);
-      setTimeout(() => { toast(msg); beep(1046, .2, 'triangle'); }, 750);
+      if (k.trophy) { S.trophies = S.trophies || {}; S.trophies[S.ev.wk] = e.id; checkAwards(900); }
+      celebrate({ kicker: e.name, icon: e.icon, hue: e.hue, title: k.trophy ? 'Event complete!' : k.n + ' ' + e.item + 's collected!',
+        text: k.trophy ? 'You collected ' + k.n + ' ' + e.item + 's this week. Champion!' : 'Keep clearing marked tiles for the next reward.', reward: '🎁 ' + evRewardText(k) }, 750);
     }
     save();
   }
@@ -810,6 +813,40 @@
       '<h2 class="sec">Coming up</h2><ol class="miles">' + soon + '</ol>' +
       '<p class="lbsub" style="text-align:center">A new event starts every Monday. Rewards are added straight to your bonus rows and freezes. Collectables reset when the week ends.</p>';
     $('#back').onclick = back || home;
+  }
+
+  // ---------- reward pop-ups ----------
+  // Rewards and awards are celebrated with a card that stays until it's tapped. Several queue up one after another.
+  const popQ = [];
+  let popT = null;
+  function celebrate(p, delay) {
+    popQ.push(p);
+    if (!$('#pop') && !popT) popT = setTimeout(nextPop, delay || 0);
+  }
+  function nextPop() {
+    popT = null;
+    const p = popQ.shift(); if (!p) return;
+    const conf = Array.from({ length: 14 }, (_, k) => '<i style="--a:' + (k * 25.7) + 'deg;--d:' + (70 + (k * 37) % 50) + 'px;--c:' + ['#ef5b3f', '#f6b93b', '#1f6f78', '#2a9d8f'][k % 4] + '"></i>').join('');
+    const el = document.createElement('div'); el.className = 'pop'; el.id = 'pop';
+    el.innerHTML = '<div class="popcard" role="dialog" aria-modal="true" aria-label="' + esc(p.title) + '"><small>' + p.kicker + '</small>' +
+      '<div class="popi" style="--h:' + (p.hue || 'var(--sun)') + '"><span class="rays"></span><span class="ico">' + p.icon + '</span><span class="conf">' + conf + '</span></div>' +
+      '<h2>' + p.title + '</h2><p>' + p.text + '</p>' + (p.reward ? '<div class="popr">' + p.reward + '</div>' : '') +
+      '<button class="btn" id="popok">' + (popQ.length ? 'Next' : 'Nice!') + '</button></div>';
+    document.body.appendChild(el);
+    [784, 988, 1175, 1568].forEach((f, k) => setTimeout(() => beep(f, .16, 'triangle', .05), 150 + k * 90)); buzz([20, 30, 20]);
+    const ok = el.querySelector('#popok'); ok.focus();
+    ok.onclick = () => { el.classList.add('out'); setTimeout(() => { el.remove(); if (popQ.length) nextPop(); }, 180); };
+  }
+  // Pop up any awards earned since last time. The first run just records what was already earned.
+  function checkAwards(delay) {
+    const L = awardList(), first = !S.awSeen;
+    S.awSeen = S.awSeen || {};
+    let any = false;
+    for (const a of L) if (a.done && !S.awSeen[a.name]) {
+      S.awSeen[a.name] = today(); any = true;
+      if (!first) celebrate({ kicker: 'Award unlocked', icon: a.icon, title: a.name, text: a.desc + '. Find all your awards in Settings.' }, delay);
+    }
+    if (any || first) save();
   }
 
   // ---------- awards ----------

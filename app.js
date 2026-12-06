@@ -715,7 +715,7 @@
       '<div class="pp-slot">' + stampSVG(c, 'slam') + '<div class="splat">' + dots + '</div></div>' +
       '<div class="pp-foot">' + (bossCount()) + ' stamp' + (bossCount() === 1 ? '' : 's') + ' collected</div></div>' +
       '<h2 class="pp-title">' + title + '</h2>' + info +
-      '<div class="row"><button class="btn alt" id="pass">Passport</button><button class="btn" id="next">Next stop: ' + esc(nd.name) + ' ▸</button></div>');
+      '<div class="stack"><button class="btn" id="next">Next stop: ' + esc(nd.name) + ' ▸</button><button class="btn alt" id="pass">Passport</button></div>');
     $('#modal').classList.add('ceremony');
     stampSound(); setTimeout(() => buzz([45]), 620);
     $('#pass').onclick = () => { closeModal(); passport(); };

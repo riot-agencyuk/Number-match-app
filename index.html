@@ -115,6 +115,22 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .trophies{display:flex;gap:10px;justify-content:center;margin:18px 16px;flex-wrap:wrap}
 .trophy{padding:8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:800;color:var(--mut)}
 .trophy.won{background:var(--sun);color:#3b2a00;border-color:var(--sun)}
+.streak{display:flex;gap:16px;align-items:center;margin:0 16px 12px;padding:16px;border-radius:20px;background:var(--coral);color:#fff}
+.flame{display:grid;justify-items:center;min-width:84px;padding:8px 6px;border-radius:16px;background:rgba(255,255,255,.18)}
+.flame .num{font-size:44px}.flame small{font-weight:800;font-size:13px}
+.sbody{flex:1;display:grid;gap:6px}.sbody small{font-size:14px}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}.bar i{display:block;height:100%;background:#fff;border-radius:99px}
+.bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 16px}
+.miles{list-style:none;margin:0 16px 28px;padding:0;display:grid;gap:8px}
+.miles li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.miles li.on{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.miles .md{font-family:Fredoka;font-size:22px;font-weight:600;min-width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:2px solid var(--coral);color:var(--coral)}
+.miles li.on .md{background:var(--ok);border-color:var(--ok);color:#fff}
+.miles .mt{flex:1;display:grid}.miles .mt small{color:var(--mut);font-weight:700}.miles .ms{font-weight:800;color:var(--ok);font-size:20px}
+.reward{margin:4px 0 6px;padding:12px;border-radius:16px;background:color-mix(in srgb,var(--coral) 14%,var(--card));color:var(--ink);font-weight:700}
+.reward .num{font-size:32px;color:var(--coral)}
+.badge.bonus{background:var(--sun);color:#3b2a00}
+.day.frz{background:#cfe8f3;color:#1f6f78;border-color:#9fd0e4}
 .passport .stamp{transform:rotate(var(--r))}
 .tabs{display:flex;gap:8px;margin:0 16px 8px}.tab{flex:1;min-height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:800}
 .tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}

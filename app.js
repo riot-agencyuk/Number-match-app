@@ -23,11 +23,85 @@
     for (let c = 0; c < 100000; c++) for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) return [c, l];
     return [0, 0];
   }
-  function streak() {
-    const d = new Date(); let n = 0;
-    if (!S.daily[ymd(d)]) d.setDate(d.getDate() - 1);
-    while (S.daily[ymd(d)]) { n++; d.setDate(d.getDate() - 1); }
-    return n;
+  // ---------- daily streak & rewards ----------
+  // A streak day = the daily puzzle finished ON that day (catching up later fills the calendar
+  // but doesn't rebuild a streak) or a day covered by a streak freeze.
+  function normalize() {
+    if (!S.ontime) S.ontime = Object.assign({}, S.daily);
+    S.frozen = S.frozen || {}; S.claimed = S.claimed || {}; S.badges = S.badges || {};
+    S.bank = S.bank || { hints: 0, adds: 0 }; S.freezes = S.freezes || 0;
+  }
+  normalize();
+  const onStreak = ds => !!(S.ontime[ds] || S.frozen[ds]);
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  function streakInfo() {
+    let d = new Date(), n = 0;
+    if (!onStreak(ymd(d))) d = addDays(d, -1);
+    let start = null;
+    // frozen days keep the chain unbroken but don't add to the count
+    while (onStreak(ymd(d))) { if (S.ontime[ymd(d)]) n++; start = ymd(d); d = addDays(d, -1); }
+    return { n, start };
+  }
+  const streak = () => streakInfo().n;
+  const MILESTONES = [
+    { d: 3, hints: 2, adds: 1, badge: 'Warming up' },
+    { d: 7, hints: 3, adds: 2, freeze: 1, badge: 'Week warrior' },
+    { d: 14, hints: 3, adds: 3, freeze: 1, badge: 'Fortnight flame' },
+    { d: 30, hints: 5, adds: 5, freeze: 2, badge: 'Monthly master' },
+    { d: 60, hints: 6, adds: 6, freeze: 2, badge: 'Unstoppable' },
+    { d: 100, hints: 10, adds: 10, freeze: 3, badge: 'Century club' },
+    { d: 365, hints: 25, adds: 25, freeze: 5, badge: 'Year of numbers' }
+  ];
+  const MAX_FREEZES = 5;
+  const rewardText = r => [r.hints && '+' + r.hints + ' hint' + (r.hints > 1 ? 's' : ''), r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
+    r.freeze && r.freeze + ' streak freeze' + (r.freeze > 1 ? 's' : '')].filter(Boolean).join(', ');
+  // Missed days: spend freezes to keep the streak alive (only if every missed day can be covered).
+  function applyFreezes() {
+    if (!S.freezes) return 0;
+    const y = addDays(new Date(), -1);
+    let d = y, gap = 0;
+    while (!onStreak(ymd(d)) && gap <= S.freezes) { gap++; d = addDays(d, -1); }
+    if (!gap || gap > S.freezes || !onStreak(ymd(d))) return 0;
+    for (let k = 0; k < gap; k++) S.frozen[ymd(addDays(y, -k))] = 1;
+    S.freezes -= gap; save();
+    return gap;
+  }
+  // Called when today's daily is finished on the day. Returns what was earned.
+  function claimStreakRewards() {
+    const { n, start } = streakInfo(), got = { hints: 1, adds: 0, freeze: 0, badges: [] };
+    for (const m of MILESTONES) {
+      const key = m.d + '@' + start;
+      if (n >= m.d && !S.claimed[key]) {
+        S.claimed[key] = 1;
+        got.hints += m.hints || 0; got.adds += m.adds || 0; got.freeze += m.freeze || 0;
+        if (!S.badges[m.badge]) { S.badges[m.badge] = ymd(new Date()); got.badges.push(m.badge); }
+      }
+    }
+    // past 30 days: a freeze and 2 extra rows every 7 days
+    if (n > 30 && (n - 30) % 7 === 0 && !S.claimed['w' + n + '@' + start]) { S.claimed['w' + n + '@' + start] = 1; got.freeze++; got.adds += 2; }
+    S.bank.hints += got.hints; S.bank.adds += got.adds;
+    S.freezes = Math.min(MAX_FREEZES, S.freezes + got.freeze);
+    save();
+    return { n, got };
+  }
+  function nextMilestone(n) { return MILESTONES.find(m => m.d > n); }
+  function streakPanel() {
+    const n = streak(), nx = nextMilestone(n), prev = [...MILESTONES].reverse().find(m => m.d <= n), base = prev ? prev.d : 0;
+    const pct = nx ? Math.round(100 * (n - base) / (nx.d - base)) : 100;
+    const doneToday = !!S.ontime[today()];
+    return '<section class="streak"><div class="flame"><span class="num">' + n + '</span><small>day streak</small></div>' +
+      '<div class="sbody"><b>' + (doneToday ? 'Today done ✓ Come back tomorrow!' : n ? 'Play today to keep your streak!' : 'Finish today’s puzzle to start a streak') + '</b>' +
+      (nx ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (nx.d - n) + ' more day' + (nx.d - n === 1 ? '' : 's') + ' to <b>' + nx.badge + '</b>: ' + rewardText(nx) + '</small>' : '<small>You’ve reached every milestone. Legend!</small>') +
+      '</div></section>' +
+      '<div class="bank"><span class="chip">💡 ' + S.bank.hints + ' bonus hints</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
+  }
+  function streakRewards() {
+    const n = streak();
+    return '<p class="lbsub" style="text-align:center">Every daily puzzle earns a bonus hint. Bonus hints and rows work in any level once its own run out. A freeze saves your streak if you miss a day.</p>' +
+      '<h2 class="sec">Streak rewards</h2><ol class="miles">' + MILESTONES.map(m => {
+        const got = !!S.badges[m.badge], cur = n >= m.d;
+        return '<li class="' + (cur ? 'on' : got ? 'got' : '') + '"><span class="md">' + m.d + '</span><span class="mt"><b>' + m.badge + '</b><small>' + rewardText(m) + '</small></span><span class="ms">' + (cur ? '✓' : got ? '★' : '') + '</span></li>';
+      }).join('') + '</ol>';
   }
 
   // ---------- sound & feel ----------
@@ -91,7 +165,7 @@
       let armed = false;
       $('#rst').onclick = e => {
         if (!armed) { armed = true; e.currentTarget.textContent = 'Tap again to erase everything'; return; }
-        S = { stars: {}, daily: {}, best: 0, sound: S.sound, vibe: S.vibe, seen: {} }; save(); closeModal(); home();
+        S = { stars: {}, daily: {}, best: 0, sound: S.sound, vibe: S.vibe, seen: {} }; normalize(); save(); closeModal(); home();
       };
       $('#ok').onclick = () => { closeModal(); home(); };
     };
@@ -101,6 +175,8 @@
   // ---------- home ----------
   function home() {
     stopGame();
+    const saved = applyFreezes();
+    if (saved) setTimeout(() => toast('Streak saved! ' + saved + ' freeze' + (saved > 1 ? 's' : '') + ' used'), 300);
     const [nc, nl] = nextLevel(), C = CH(nc), td = today();
     const T1 = T.TOUR1, inT2 = nc >= T1, stopN = inT2 ? nc - T1 + 1 : nc + 1;
     const tourName = C.tour === 3 ? 'Expedition ' + C.exp : (inT2 ? 'World Tour II' : 'World tour') + ' · stop ' + stopN + ' of ' + T1;
@@ -116,7 +192,7 @@
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
       '<section class="hero">' + GLOBE + '<small>' + tourName + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
       '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
-      '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>Streak: ' + streak() + ' day' + (streak() === 1 ? '' : 's') + '</small></button>' +
+      '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + (S.bank.hints + S.bank.adds ? ' · 🎁 ' + (S.bank.hints + S.bank.adds) + ' bonuses' : '') + '</small></button>' +
       '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
       '<button class="card" id="pass"><small>' + passportCount() + ' stamps</small><h3>Passport</h3><small>Every city you’ve finished</small></button>' +
       '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button></div>' +
@@ -156,21 +232,24 @@
     const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1);
     const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), lead = (m.getDay() + 6) % 7, td = today();
     const earliest = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+    const saved = applyFreezes();
+    if (saved) setTimeout(() => toast('Streak saved! ' + saved + ' freeze' + (saved > 1 ? 's' : '') + ' used'), 300);
     let cells = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => '<div class="dow">' + d + '</div>').join('') + '<div></div>'.repeat(lead);
     let done = 0;
     for (let d = 1; d <= days; d++) {
       const ds = ymd(new Date(m.getFullYear(), m.getMonth(), d)), ok = !!S.daily[ds], future = ds > td;
       if (ok) done++;
-      cells += '<button class="day' + (ok ? ' done' : '') + (ds === td ? ' today' : '') + '" data-d="' + ds + '"' + (future ? ' disabled' : '') + '>' + d + '</button>';
+      cells += '<button class="day' + (ok ? ' done' : S.frozen[ds] ? ' frz' : '') + (ds === td ? ' today' : '') + '" data-d="' + ds + '"' + (future ? ' disabled' : '') + '>' + d + '</button>';
     }
     const tiers = [['Bronze', 7], ['Silver', 15], ['Gold', days]];
-    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Daily challenge</h1><span class="chip">🔥 ' + streak() + '</span></div>' +
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Daily challenge</h1><span class="chip">🔥 ' + streak() + '</span></div>' + streakPanel() +
       '<div class="calhead"><button class="ib" id="prev" aria-label="Previous month"' + (m <= earliest ? ' disabled' : '') + '>‹</button><h2>' +
       m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + '</h2><button class="ib" id="next" aria-label="Next month"' + (off >= 0 ? ' disabled' : '') + '>›</button></div>' +
       '<div class="cal">' + cells + '</div>' +
       '<div class="trophies">' + tiers.map(t => '<span class="trophy' + (done >= t[1] ? ' won' : '') + '">' + t[0] + ' · ' + t[1] + ' days</span>').join('') + '</div>' +
       '<div class="pad"><button class="btn wide" id="play">' + (S.daily[td] ? 'Replay today' : 'Play today') + '</button>' +
-      '<p style="color:var(--mut);text-align:center">Puzzles get tougher from Monday to Sunday. Catch up on any missed day.</p></div>';
+      '<p style="color:var(--mut);text-align:center">Puzzles get tougher from Monday to Sunday. Catch up on missed days for trophies (streaks only count puzzles finished on the day).</p></div>' +
+      streakRewards();
     $('#back').onclick = home;
     $('#prev').onclick = () => daily(off - 1); $('#next').onclick = () => daily(off + 1);
     $('#play').onclick = () => startGame(T.dailyConfig(td));
@@ -247,8 +326,10 @@
     if (G.combo > 1) ch.push('<span class="combo">Combo ×' + mult().toFixed(2).replace(/\.?0+$/, '') + '</span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
-    $('#hn').textContent = G.hints; $('#an').textContent = b.addsLeft;
-    $('#hint').disabled = !G.hints || G.over; $('#add').disabled = !b.addsLeft || G.over;
+    const bh = !G.hints && S.bank.hints > 0, ba = !b.addsLeft && S.bank.adds > 0;
+    $('#hn').textContent = bh ? '+' + S.bank.hints : G.hints; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
+    $('#hn').classList.toggle('bonus', bh); $('#an').classList.toggle('bonus', ba);
+    $('#hint').disabled = (!G.hints && !bh) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
 
@@ -310,13 +391,16 @@
     const b = G.b, g = G.cfg.goals;
     if (g.gems && b.gemsGot + b.gemsOnBoard() + b.gemsPending < g.gems) return lose('Not enough gems left to collect.');
     const stuck = !b.findMoves(1).length;
-    $('#add').classList.toggle('pulse', stuck && b.addsLeft > 0);
-    if (stuck && !b.addsLeft) G.cfg.endless ? endEndless() : lose('No moves left and no rows to add.');
-    else if (stuck) toast('No moves: add rows');
+    const canAdd = b.addsLeft > 0 || S.bank.adds > 0;
+    $('#add').classList.toggle('pulse', stuck && canAdd);
+    if (stuck && !canAdd) G.cfg.endless ? endEndless() : lose('No moves left and no rows to add.');
+    else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row');
   }
 
   function addRows() {
-    if (!G || G.over || !G.b.addRows()) return;
+    if (!G || G.over) return;
+    if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }
+    if (!G.b.addRows()) return;
     beep(330, .15, 'triangle'); G.sel = null;
     drawBoard(); hud();
     const w = $('#wrap'); w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' });
@@ -324,11 +408,12 @@
   }
 
   function hint() {
-    if (!G || G.over || !G.hints) return;
+    if (!G || G.over || (!G.hints && !S.bank.hints)) return;
     const b = G.b, mv = b.findMoves();
     if (!mv.length) { toast('No pairs: add rows'); $('#add').classList.add('pulse'); return; }
     mv.sort((x, y) => (b.cells[y[0]].g + b.cells[y[1]].g) - (b.cells[x[0]].g + b.cells[x[1]].g));
-    const [p, q] = mv[0]; G.hints--; G.sel = null;
+    const [p, q] = mv[0]; G.sel = null;
+    if (G.hints) G.hints--; else { S.bank.hints--; save(); }
     drawBoard({ [p]: 'h', [q]: 'h' }); hud();
     const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -340,7 +425,17 @@
     if (cfg.timer && G.time < cfg.timer * 0.2) stars = Math.min(stars, 2);
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18), k * 110)); buzz([30, 40, 30]);
     let next = null, title = 'Level complete!', earned = 0;
-    if (cfg.daily) { if (!S.daily[cfg.daily]) earned = b.score; S.daily[cfg.daily] = Math.max(S.daily[cfg.daily] || 0, stars); title = 'Daily complete!'; }
+    let streakMsg = '';
+    if (cfg.daily) {
+      if (!S.daily[cfg.daily]) earned = b.score;
+      S.daily[cfg.daily] = Math.max(S.daily[cfg.daily] || 0, stars); title = 'Daily complete!';
+      if (cfg.daily === today() && !S.ontime[cfg.daily]) {
+        applyFreezes(); S.ontime[cfg.daily] = 1;
+        const { n, got } = claimStreakRewards();
+        streakMsg = '<div class="reward"><div class="num">🔥 ' + n + '</div><b>day streak!</b><br>' + rewardText(got) +
+          got.badges.map(x => '<br>🏅 New badge: <b>' + x + '</b>').join('') + '</div>';
+      }
+    }
     else {
       const old = S.stars[cfg.id] || 0;
       if (stars > old) earned = old ? Math.round(b.score / 2) : b.score;   // new clears and better stars score points
@@ -356,9 +451,9 @@
     }
     save(); if (earned) award(earned);
     setTimeout(() => {
-      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
+      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
         (earned ? '<br>+' + earned + ' leaderboard points' : '') +
-        (cfg.daily ? '<br>Streak: ' + streak() + ' day' + (streak() === 1 ? '' : 's') : '') + '</p>' +
+        '</p>' +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
       $('#again').onclick = () => startGame(cfg);
       if (next) $('#next').onclick = () => startLevel(T.levelConfig(next[0], next[1])); else $('#done').onclick = G.back;

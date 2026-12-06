@@ -387,7 +387,7 @@
     G.back = back;
     app.innerHTML = '<div class="game">' +
       '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + '</span>' +
-      '<button class="ib info" id="info" aria-label="How to play">i</button><span class="chip" id="score">0</span></div>' +
+      '<button class="ib info" id="info" aria-label="How to play">i</button><span class="scorew"><span class="chip" id="score">0</span><span class="combo" id="combo" aria-live="polite"></span></span></div>' +
       '<div class="goals" id="goals"></div>' +
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
@@ -433,9 +433,10 @@
     if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
     if (G.cfg.timer) { const t = Math.max(0, G.time); ch.push('<span class="chip"' + (t <= 20 ? ' style="color:var(--coral)"' : '') + '>⏱ ' + Math.floor(t / 60) + ':' + pad(t % 60) + '</span>'); }
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
-    if (G.combo > 1) ch.push('<span class="combo">Combo ×' + mult().toFixed(2).replace(/\.?0+$/, '') + '</span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
+    const cb = $('#combo'), ct = G.combo > 1 ? '×' + mult().toFixed(2).replace(/\.?0+$/, '') : '';
+    if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
     const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
     $('#hn').textContent = G.hints + dh; $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);

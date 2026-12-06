@@ -161,7 +161,13 @@
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
     '<div class="mini"><span class="s">3</span><span class="c">5</span><span class="s">7</span></div>';
-  function help() { modal('<h2>How to play</h2>' + RULES + '<div class="row"><button class="btn" id="ok">Got it</button></div>', () => {}); $('#ok').onclick = closeModal; }
+  // How to play: animated tutorial (mini board with a tapping finger), full rule list underneath
+  function help(rules, inGame) {
+    modal('<h2>How to play</h2><div id="tutbox"></div><details class="allrules"><summary>All the rules</summary>' + RULES + '</details>' +
+      '<div class="row"><button class="btn" id="ok">' + (inGame ? 'Back to game' : 'Got it') + '</button></div>', () => {});
+    if (window.TenfoldTutorial) window.TenfoldTutorial($('#tutbox'), { rules, start: inGame && rules && !(rules.length === 1 && rules[0].t === 'sum' && rules[0].n === 10) ? 1 : 0 });
+    $('#ok').onclick = closeModal;
+  }
   function settings() {
     const draw = () => {
       modal('<h2>Settings</h2>' +
@@ -216,7 +222,7 @@
     if ($('#resume')) $('#resume').onclick = () => resumeGame(latestSave());
     $('#daily').onclick = () => daily(0);
     $('#endless').onclick = () => openLevel(T.endlessConfig((Math.random() * 1e9) | 0));
-    $('#help').onclick = help; $('#set').onclick = settings;
+    $('#help').onclick = () => help(); $('#set').onclick = settings;
     $('#pass').onclick = passport; $('#lbd').onclick = () => leaderboard('wk');
     app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
     if (!S.seen.rules) { S.seen.rules = 1; save(); help(); }
@@ -348,13 +354,14 @@
     G.back = back;
     app.innerHTML = '<div class="game">' +
       '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + '</span>' +
-      '<span class="chip" id="score">0</span></div>' +
+      '<button class="ib info" id="info" aria-label="How to play">i</button><span class="chip" id="score">0</span></div>' +
       '<div class="goals" id="goals"></div>' +
       '<div class="boardwrap" id="wrap"><div class="board" id="board"></div></div>' +
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
     $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
     $('#hint').onclick = hint; $('#add').onclick = addRows;
+    $('#info').onclick = () => { if (!G.over) help(G.b.rules, true); };
     $('#quit').onclick = () => {
       if (G.over) return back();
       modal('<h2>Leave level?</h2><p>Your game is saved. Pick it up later with <b>Continue</b>.</p><div class="row"><button class="btn alt" id="stay">Keep playing</button><button class="btn" id="leave">Save & leave</button></div>', () => {});

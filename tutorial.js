@@ -6,6 +6,7 @@
 
   function mount(el, opts) {
     opts = opts || {};
+    const general = !opts.rules;   // opened from the home screen, not from a particular level
     const rules = opts.rules || [{ t: 'sum', n: 10 }];
     const isDefault = rules.length === 1 && rules[0].t === 'sum' && rules[0].n === 10;
     const label = T.rulesLabel(rules).slice(5);                    // e.g. "sum to 10"
@@ -16,13 +17,14 @@
     const fits = (a, b) => a === b || rules.some(r => matches(r, a, b));
     const P = k => pairs.length ? pairs[(k * 5) % pairs.length] : [k % 9 + 1, k % 9 + 1];
     // filler numbers that don't match their neighbours, so only the shown pair is a move
-    function filler(n, avoid) {
+    function filler(n, avoid, fitFn) {
+      const ok = fitFn || fits;
       const out = [];
       for (let i = 0; i < n; i++) {
         let v = 1;
         for (let tries = 0; tries < 40; tries++) {
           v = 1 + ((i * 7 + tries * 3 + 2) % 9);
-          if (!avoid.includes(v) && !(out.length && fits(out[out.length - 1], v))) break;
+          if (!avoid.includes(v) && !(out.length && ok(out[out.length - 1], v))) break;
         }
         out.push(v);
       }
@@ -32,9 +34,10 @@
     const STEPS = [
       { title: 'Match equal numbers', text: 'Tap two numbers that are the same, like 7 and 7, and they clear.',
         cells: () => [4, 7, 7, 2, 9, 1, 5, 3, 8, 6].map(v => ({ v })), run: async A => { await A.tap(1); await A.tap(2); await A.clear(1, 2, '+2'); } },
-      { title: isDefault ? '…or numbers that add up to 10' : '…or numbers that ' + label,
-        text: isDefault ? 'Like 3 and 7, or 6 and 4. Equal numbers always work too.' : 'This level’s rule. For example ' + P(0).join(' and ') + '. Equal numbers always work too.',
-        cells: () => { const [a, b] = P(0), f = filler(8, [a, b]); return [f[0], a, f[1], f[2], f[3], f[4], b, f[5], f[6], f[7]].map(v => ({ v })); },
+      { title: general ? '…or numbers that fit the level’s rule' : isDefault ? '…or numbers that add up to 10' : '…or numbers that ' + label,
+        text: general ? 'The rule is in the blue badge at the top of every level. Early levels use “sum to 10”, so 3 and 7 match. Equal numbers always work too.'
+          : 'This level’s rule (see the blue badge). For example ' + P(0).join(' and ') + '. Equal numbers always work too.',
+        cells: () => { const [a, b] = general ? [3, 7] : P(0), f = filler(8, [a, b]); return [f[0], a, f[1], f[2], f[3], f[4], b, f[5], f[6], f[7]].map(v => ({ v })); },
         run: async A => { await A.tap(1); await A.tap(6); await A.clear(1, 6, '+2'); } },
       { title: 'Neighbours in any direction', text: 'Side by side, up and down, or diagonal.',
         cells: () => { const [a, b] = P(1), f = filler(8, [a, b]); return [a, f[0], f[1], f[2], f[3], f[4], b, f[5], f[6], f[7]].map(v => ({ v })); },
@@ -59,7 +62,25 @@
         run: async A => { await A.press(); await A.glow(3, 8); await A.tap(3); await A.tap(8); await A.clear(3, 8, '+2'); } }
     ];
 
-    el.innerHTML = '<div class="tut"><div class="tut-stage"><div class="tut-board"></div><div class="tut-finger"></div><div class="tut-float"></div></div>' +
+    // Shown in the general tutorial: the rule is different in later cities
+    const DEMOS = [
+      [{ t: 'sum', n: 11 }, 5, 6, '5 + 6 = 11'], [{ t: 'diff', n: 3 }, 2, 5, '5 − 2 = 3'], [{ t: 'prod', n: 12 }, 3, 4, '3 × 4 = 12'],
+      [{ t: 'mult', n: 3 }, 4, 5, '4 + 5 = 9, a multiple of 3'], [{ t: 'double' }, 6, 3, '6 is double 3']
+    ];
+    const demoCells = (r, a, b) => { const fit = (x, y) => x === y || matches(r, x, y), f = filler(8, [a, b], fit); return [f[0], a, b, f[1], f[2], f[3], f[4], f[5], f[6], f[7]].map(v => ({ v })); };
+    if (general) STEPS.splice(2, 0, {
+      title: 'The rule changes as you travel', text: 'Later cities use new rules: other sums, differences, times tables, multiples and doubles. Always check the blue badge before you start!',
+      cells: () => demoCells(DEMOS[0][0], DEMOS[0][1], DEMOS[0][2]), badge: T.rulesLabel([DEMOS[0][0]]),
+      run: async A => {
+        for (let k = 0; k < DEMOS.length; k++) {
+          const [r, a, b, txt] = DEMOS[k];
+          if (k) { A.badge(T.rulesLabel([r])); A.board(demoCells(r, a, b)); await A.wait(700); }
+          await A.tap(1); await A.tap(2); await A.clear(1, 2, txt); await A.wait(500);
+        }
+      }
+    });
+
+    el.innerHTML = '<div class="tut"><div class="tut-stage"><div class="tut-rule"></div><div class="tut-board"></div><div class="tut-finger"></div><div class="tut-float"></div></div>' +
       '<button class="tut-btn" tabindex="-1" aria-hidden="true"></button>' +
       '<h3 class="tut-title"></h3><p class="tut-text"></p>' +
       '<div class="tut-nav"><button class="ib" data-d="-1" aria-label="Previous tip">‹</button><div class="tut-dots"></div><button class="ib" data-d="1" aria-label="Next tip">›</button></div></div>';
@@ -97,8 +118,14 @@
           await sleep(500, t);
         },
         unlock: async i => { const c = cellEl(i); c.classList.add('x'); await sleep(350, t); c.classList.remove('l', 'x'); c.classList.add('pop'); await sleep(700, t); },
+        wait: ms => sleep(ms, t),
+        badge: txt => { const b = $('.tut-rule'); b.textContent = txt; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); },
+        board: cells => drawCells(cells),
         glow: async (i, j) => { finger.classList.remove('on'); cellEl(i).classList.add('h'); cellEl(j).classList.add('h'); await sleep(1300, t); cellEl(i).classList.remove('h'); cellEl(j).classList.remove('h'); }
       };
+    }
+    function drawCells(cells) {
+      board.innerHTML = cells.map(x => '<div class="mc' + (x.c ? ' c' : '') + (x.g ? ' g' : '') + (x.l ? ' l' : '') + '">' + x.v + '</div>').join('');
     }
     async function play(i) {
       const t = ++token, S = STEPS[i];
@@ -107,7 +134,7 @@
       btn.textContent = S.btn || ''; btn.style.visibility = S.btn ? 'visible' : 'hidden';
       try {
         for (;;) {
-          board.innerHTML = S.cells().map(x => '<div class="mc' + (x.c ? ' c' : '') + (x.g ? ' g' : '') + (x.l ? ' l' : '') + '">' + x.v + '</div>').join('');
+          drawCells(S.cells()); $('.tut-rule').textContent = S.badge || T.rulesLabel(rules);
           finger.classList.remove('on', 'press'); flt.classList.remove('go');
           await sleep(700, t);
           await S.run(api(t));

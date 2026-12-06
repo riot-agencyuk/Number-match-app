@@ -95,6 +95,8 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 /* animated tutorial */
 .tut{display:grid;gap:8px;justify-items:center}
 .tut-stage{position:relative;padding:14px;border-radius:20px;background:var(--bg);width:100%;display:grid;justify-items:center;min-height:150px;align-content:start}
+.tut-rule{justify-self:start;margin:0 0 10px 2px;padding:5px 12px;border-radius:999px;background:var(--teal);color:#fff;font-weight:800;font-size:14px}
+.tut-rule.bump{animation:bump .35s}
 .tut-board{display:grid;grid-template-columns:repeat(5,48px);gap:6px}
 .mc{width:48px;height:48px;border-radius:12px;background:var(--tile);border:1px solid var(--line);display:grid;place-items:center;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:24px;position:relative;transition:transform .25s,opacity .3s,background .2s}
 .mc.s{background:var(--sel);border-color:var(--sun);transform:scale(1.08)}

@@ -152,7 +152,8 @@
   }
   function closeModal() { const m = $('#modal'); if (m) m.remove(); }
   const RULES = '<ol class="rules">' +
-    '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that <b>add up to the target</b> (usually 10: 3 and 7).</li>' +
+    '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that fit the <b>level’s rule</b>, shown in the blue badge at the top of every level.</li>' +
+    '<li>Early levels: the pair must <b>add up to 10</b> (3 and 7). Later cities change the rule: other sums (like 11 or 13), <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
     '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. It only works once you’re stuck, and you only get a few.</li>' +

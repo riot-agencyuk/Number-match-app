@@ -124,6 +124,23 @@
       o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
     } catch (e) {}
   }
+  // "Link" sound for a correct pair: a rising zip into a chime. Longer swoosh for far pairs, higher with combos.
+  function tone(f0, f1, at, dur, type, vol) {
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  function linkSound(far, combo) {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const k = Math.pow(2, Math.min(combo - 1, 6) / 12), base = 420 * k, zip = far ? 0.2 : 0.11;
+      tone(base, base * (far ? 3 : 2), 0, zip, 'triangle', 0.07);                 // zip
+      tone(base * 2.5, base * 2.5, zip * 0.8, 0.28, 'sine', 0.06);                 // chime
+      tone(base * 3.75, base * 3.75, zip * 0.8 + 0.04, 0.22, 'sine', 0.025);       // sparkle on top
+    } catch (e) {}
+  }
   // Inside the phone apps (Capacitor) use native haptics; in a browser fall back to vibrate.
   const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
   const HAPTICS = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
@@ -357,7 +374,7 @@
       '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + '</span>' +
       '<button class="ib info" id="info" aria-label="How to play">i</button><span class="chip" id="score">0</span></div>' +
       '<div class="goals" id="goals"></div>' +
-      '<div class="boardwrap" id="wrap"><div class="board" id="board"></div></div>' +
+      '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
     $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
@@ -423,6 +440,41 @@
     $('#board').innerHTML = h;
   }
 
+  // Glowing line that draws itself between the two matched tiles, then fades.
+  function drawLink(i, j) {
+    const svg = $('#links'), bd = $('#board'), A = bd.children[i], B = bd.children[j];
+    if (!svg || !A || !B) return;
+    const o = svg.getBoundingClientRect(), ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+    const pt = r => [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2];
+    const [ax, ay] = pt(ra), [bx, by] = pt(rb);
+    const ci = i % COLS, cj = j % COLS, ri = Math.floor(i / COLS), rj = Math.floor(j / COLS);
+    const straight = ri === rj || ci === cj || Math.abs(ci - cj) === Math.abs(ri - rj);
+    // end of one row to the start of a later row: run off the right edge and back in from the left
+    const segs = straight ? [[ax, ay, bx, by]] : [[ax, ay, o.width + 6, ay], [-6, by, bx, by]];
+    const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'g');
+    g.setAttribute('class', 'link');
+    let delay = 0;
+    for (const [x1, y1, x2, y2] of segs) {
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      for (const cls of ['glow', 'core']) {
+        const l = document.createElementNS(ns, 'line');
+        l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+        l.setAttribute('class', cls); l.style.strokeDasharray = len; l.style.strokeDashoffset = len;
+        l.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 200, delay, easing: 'ease-out', fill: 'forwards' });
+        g.appendChild(l);
+      }
+      delay += 200;
+    }
+    for (const [x, y, d] of [[ax, ay, 0], [bx, by, delay]]) {
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 7); c.setAttribute('class', 'spark');
+      c.animate([{ r: 3, opacity: 1 }, { r: 20, opacity: 0 }], { duration: 450, delay: d, easing: 'ease-out', fill: 'both' });
+      g.appendChild(c);
+    }
+    svg.appendChild(g);
+    g.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: delay + 550, fill: 'forwards' }).onfinish = () => g.remove();
+  }
+
   function tap(i) {
     if (!G || G.over) return;
     const b = G.b, x = b.cells[i];
@@ -444,10 +496,11 @@
     const res = b.match(i, j), pts = Math.round(res.pts * mult());
     b.score += pts; G.sel = null;
     while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
-    beep(600 + Math.min(G.combo, 6) * 80, .1); if (res.gems) setTimeout(() => beep(1320, .15), 90);
+    linkSound(res.gap > 0, G.combo); if (res.gems) setTimeout(() => beep(1320, .15), 160);
     if (res.fullRows.length) setTimeout(() => beep(990, .2, 'triangle'), 120);
     buzz(15);
     drawBoard({ [i]: 'pop', [j]: 'pop' });
+    drawLink(i, j);
     hud(res.gems ? 'gems' : null);
     if (pts >= 10) toast('+' + pts + (res.fullRows.length ? ' · row cleared!' : ''));
     const after = () => {

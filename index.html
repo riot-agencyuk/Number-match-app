@@ -70,6 +70,12 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 @keyframes bump{50%{transform:scale(1.18)}}
 .boardwrap{flex:1;overflow-y:auto;padding:4px 10px 10px;overscroll-behavior:contain}
 .board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.boardin{position:relative}
+.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.link line{stroke-linecap:round;fill:none}
+.link .glow{stroke:var(--sun);stroke-width:14;opacity:.45;filter:blur(3px)}
+.link .core{stroke:var(--coral);stroke-width:5}
+.link .spark{fill:none;stroke:var(--sun);stroke-width:3}
 .cell{position:relative;aspect-ratio:1;border-radius:10px;background:var(--tile);border:1px solid var(--line);font-family:Fredoka;font-weight:600;font-size:clamp(20px,6.4vw,30px);display:grid;place-items:center;transition:background .12s,transform .12s}
 .cell.c{background:transparent;border-color:transparent;color:color-mix(in srgb,var(--ink) 22%,transparent);font-size:clamp(14px,4vw,18px)}
 .cell.s{background:var(--sel);border-color:var(--sun);transform:scale(1.06)}

@@ -1,0 +1,10 @@
+{
+  "appId": "com.tenfoldgame.worldtour",
+  "appName": "Tenfold",
+  "webDir": "www",
+  "backgroundColor": "#f3ede2",
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#1f6f78", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": true, "style": "DEFAULT" }
+  }
+}

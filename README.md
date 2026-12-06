@@ -14,7 +14,10 @@ Stuck? **Add rows** copies every remaining number to the bottom — but you only
 - **Endless mode** with a best score.
 - Combos, distance bonuses, row-clear bonuses, 1–3 stars per level, hints.
 
-## Play
+## Phone apps and testing
+See [TESTING.md](TESTING.md) for building the Android and iPhone apps and getting them to testers.
+
+## Play in a browser
 Open `index.html` in a browser, or host the folder (e.g. GitHub Pages) and use "Add to Home Screen" — it works offline after the first visit.
 Progress is saved in the browser.
 

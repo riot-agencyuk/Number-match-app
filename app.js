@@ -42,7 +42,16 @@
       o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
     } catch (e) {}
   }
-  const buzz = ms => { if (S.vibe && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
+  // Inside the phone apps (Capacitor) use native haptics; in a browser fall back to vibrate.
+  const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+  const HAPTICS = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+  const buzz = ms => {
+    if (!S.vibe) return;
+    try {
+      if (HAPTICS) HAPTICS.impact({ style: (Array.isArray(ms) || ms >= 100) ? 'HEAVY' : ms >= 40 ? 'MEDIUM' : 'LIGHT' });
+      else if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
+  };
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
 
@@ -437,7 +446,7 @@
       '<p class="lbsub">Points come from new wins (the level’s score), better stars (half), daily puzzles and a quarter of each Endless score. Resets every Monday and every 1st.</p>';
     $('#back').onclick = home; $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo');
     const box = $('#lb');
-    if (!DB) { box.innerHTML = '<li class="lbmsg">The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.</li>'; return; }
+    if (!DB) { box.innerHTML = '<li class="lbmsg">' + (NATIVE ? 'Online leaderboards are coming soon. Your points are being counted.' : 'The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.') + '</li>'; return; }
     const key = tab === 'wk' ? 'wk' : 'mo', pts = tab === 'wk' ? 'wp' : 'mp', want = tab === 'wk' ? p.wk : p.mo;
     const timer = setTimeout(() => { box.innerHTML = '<li class="lbmsg">Can’t reach the leaderboard right now.</li>'; }, 10000);
     try {
@@ -457,7 +466,7 @@
   }
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal') && !G) closeModal(); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
+  if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
   }
   home();

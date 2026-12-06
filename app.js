@@ -147,7 +147,7 @@
     '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that <b>add up to the target</b> (usually 10: 3 and 7).</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
-    '<li>Stuck? <b>Add rows</b> copies every remaining number to the bottom. You only get a few.</li>' +
+    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. It only works once you’re stuck, and you only get a few.</li>' +
     '<li>Clear a whole row for a bonus. Far-apart pairs and quick combos score more.</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
@@ -393,12 +393,19 @@
     const stuck = !b.findMoves(1).length;
     const canAdd = b.addsLeft > 0 || S.bank.adds > 0;
     $('#add').classList.toggle('pulse', stuck && canAdd);
+    $('#add').classList.toggle('wait', !stuck);   // rows can only be added once no pairs are left
     if (stuck && !canAdd) G.cfg.endless ? endEndless() : lose('No moves left and no rows to add.');
     else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row');
   }
 
   function addRows() {
     if (!G || G.over) return;
+    if (G.b.findMoves(1).length) {
+      toast(G.hints || S.bank.hints ? 'There are still pairs to find. Try a hint!' : 'There are still pairs to find');
+      beep(160, .12, 'triangle'); buzz(40);
+      const a = $('#add'); a.classList.remove('x'); void a.offsetWidth; a.classList.add('x');
+      return;
+    }
     if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }
     if (!G.b.addRows()) return;
     beep(330, .15, 'triangle'); G.sel = null;

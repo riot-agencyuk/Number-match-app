@@ -2,7 +2,7 @@
 
 A number-matching puzzle: tap two numbers that are **equal** or **add up to the target** (usually 10).
 They must touch (side, up/down, diagonal), have only cleared tiles between them, or run from the end of one row to the start of the next.
-Stuck? **Add rows** copies every remaining number to the bottom — but you only get a few.
+When no pairs are left, **Add rows** copies every remaining number to the bottom — but you only get a few.
 
 ## What's inside
 - **World tour:** 15 cities × 10 levels (150 levels), each city adds a twist:

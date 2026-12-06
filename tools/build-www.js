@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
-for (const f of ['core.js', 'tutorial.js', 'app.js', 'icon.svg']) fs.copyFileSync(path.join(root, f), path.join(out, f));
+for (const f of ['core.js', 'tutorial.js', 'app.js', 'icon.svg', 'privacy-policy.html']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 
 const fonts = [['fredoka', 'Fredoka', [500, 600, 700]], ['nunito', 'Nunito', [500, 700, 800]]];
 let css = '';

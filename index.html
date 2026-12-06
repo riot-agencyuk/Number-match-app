@@ -209,6 +209,35 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 @keyframes splat{60%{opacity:.75;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:.55;transform:translate(-50%,-50%) scale(1)}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pstamp.slam,.pp,.splat i,.pp-title,.ceremony .stars,.ceremony p,.ceremony .row{animation-duration:.01s;animation-delay:0s}}
+.setlist{margin:0 16px 20px;padding:2px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.setlist .set:last-child{border-bottom:0}
+.set span{color:var(--mut);font-weight:700;font-size:14px;text-align:right}
+.set.danger{color:var(--coral)}
+.si{font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;vertical-align:middle;flex:none}
+.si svg{width:22px;height:22px}
+.set{justify-content:flex-start}.set span{margin-left:auto;padding-left:10px}
+.pnote{color:var(--mut);font-size:14px;margin:12px 0;line-height:1.45}
+.dump{width:100%;height:240px;font:12px/1.4 monospace;border-radius:12px;border:1px solid var(--line);padding:8px}
+.evcard{border-color:var(--h);background:color-mix(in srgb,var(--h) 10%,var(--card))}
+.evcard h3{display:flex;align-items:center}.evcard .si{margin-right:6px}
+.evhero .evbig{font-size:44px;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.95);flex:none}
+.evhero .evbig svg{width:46px;height:46px}
+.evhero .sbody{display:grid;gap:6px}
+.evi{font-size:24px;border-color:var(--teal)!important}.evi svg{width:28px;height:28px}
+.cell .tok{position:absolute;right:-5px;top:-5px;z-index:1;width:17px;height:17px;font-size:11px;line-height:17px;font-style:normal;display:grid;place-items:center;
+  border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;animation:bob 2.4s ease-in-out infinite}
+.cell .tok svg{width:12px;height:12px}
+@keyframes bob{50%{transform:translateY(-2px) rotate(-8deg)}}
+.evc{padding:4px 10px}.evc .si{width:20px;height:20px;margin-right:4px}.evc .si svg{width:18px;height:18px}
+.evc.bump{animation:bump .35s}
+.fly{position:fixed;z-index:60;width:28px;height:28px;display:grid;place-items:center;font-size:22px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.fly svg{width:26px;height:26px}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 16px 28px}
+.aw{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:4px;justify-items:center;text-align:center;opacity:.75}
+.aw .ai{font-size:34px;filter:grayscale(1);opacity:.5}
+.aw.on{opacity:1;border-color:var(--sun);background:color-mix(in srgb,var(--sun) 12%,var(--card))}.aw.on .ai{filter:none;opacity:1}
+.aw small{color:var(--mut);font-weight:700;font-size:12px}.aw .ok{color:var(--ok);font-weight:800;font-size:13px}
+.pbar{width:100%;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;background:var(--teal)}
 </style>
 </head>
 <body>

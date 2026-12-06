@@ -187,20 +187,32 @@
     $('#ok').onclick = closeModal;
   }
   function settings() {
+    stopGame();
     const draw = () => {
-      modal('<h2>Settings</h2>' +
+      const e = curEvent(), L = awardList();
+      app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Settings</h1></div>' +
+        '<h2 class="sec">Game</h2><div class="setlist">' +
         '<button class="set" id="snd">Sound <span>' + (S.sound ? 'On' : 'Off') + '</span></button>' +
         '<button class="set" id="vib">Vibration <span>' + (S.vibe ? 'On' : 'Off') + '</span></button>' +
-        '<button class="set" id="rst" style="color:var(--coral)">Erase all progress</button>' +
-        '<p>Progress is saved in this browser on this device.</p><div class="row"><button class="btn" id="ok">Done</button></div>', () => home());
+        '<button class="set" id="hlp">How to play <span>›</span></button></div>' +
+        '<h2 class="sec">Events & awards</h2><div class="setlist">' +
+        '<button class="set" id="evt"><em class="si">' + e.icon + '</em>Events <span>' + e.name + ' · ' + S.ev.n + ' ›</span></button>' +
+        '<button class="set" id="awd"><em class="si">🏅</em>Awards <span>' + L.filter(a => a.done).length + '/' + L.length + ' ›</span></button></div>' +
+        '<h2 class="sec">Shop</h2><div class="setlist">' +
+        '<button class="set" id="ads"><em class="si">🚫</em>Remove ads <span>' + (S.noAds ? 'Purchased ✓' : '›') + '</span></button>' +
+        '<button class="set" id="rsp"><em class="si">↺</em>Restore purchases <span>›</span></button></div>' +
+        '<h2 class="sec">Privacy</h2><div class="setlist">' +
+        '<button class="set" id="prv"><em class="si">🔒</em>Privacy rights <span>›</span></button></div>' +
+        '<p class="lbsub" style="text-align:center">Tenfold World Tour · progress is saved on this device</p>';
+      $('#back').onclick = home;
       $('#snd').onclick = () => { S.sound = !S.sound; save(); draw(); };
       $('#vib').onclick = () => { S.vibe = !S.vibe; save(); draw(); };
-      let armed = false;
-      $('#rst').onclick = e => {
-        if (!armed) { armed = true; e.currentTarget.textContent = 'Tap again to erase everything'; return; }
-        S = { stars: {}, daily: {}, best: 0, sound: S.sound, vibe: S.vibe, seen: {} }; normalize(); save(); closeModal(); home();
-      };
-      $('#ok').onclick = () => { closeModal(); home(); };
+      $('#hlp').onclick = () => help();
+      $('#evt').onclick = () => eventsPage(settings);
+      $('#awd').onclick = () => awardsPage(settings);
+      $('#ads').onclick = () => buyNoAds(draw);
+      $('#rsp').onclick = () => restorePurchases(draw);
+      $('#prv').onclick = () => privacyPage(settings);
     };
     draw();
   }
@@ -219,7 +231,7 @@
         '<small>Stop ' + (i % T1 + 1) + ' · ' + c.country + '</small><h3>' + c.name + '</h3>' +
         '<span class="st">' + (open ? '★ ' + chStars(i) + '/' + NLV * 3 : 'Locked') + '</span></button>';
     });
-    const t1Done = S.stars[(T1 - 1) + '-' + (NLV - 1)];
+    const t1Done = S.stars[(T1 - 1) + '-' + (NLV - 1)], EV = curEvent(), AW = awardList();
     app.innerHTML =
       '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
       '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
@@ -229,7 +241,9 @@
       '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + ' · 💡 ' + dailyHintsLeft() + ' hints today' + '</small></button>' +
       '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
       '<button class="card" id="pass"><small>' + passportCount() + ' stamps</small><h3>Passport</h3><small>Every city you’ve finished</small></button>' +
-      '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button></div>' +
+      '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button>' +
+      '<button class="card evcard" id="evt" style="--h:' + EV.hue + '"><small>⏳ ' + evLeft() + ' left</small><h3><em class="si">' + EV.icon + '</em>' + EV.name + '</h3><small>' + S.ev.n + ' collected' + (EV_GOALS[S.ev.got] ? ' · next reward at ' + EV_GOALS[S.ev.got].n : ' · complete 🏆') + '</small></button>' +
+      '<button class="card" id="awd"><small>🏅 ' + AW.filter(a => a.done).length + ' of ' + AW.length + '</small><h3>Awards</h3><small>Badges and milestones</small></button></div>' +
       '<h2 class="sec">World tour</h2><div class="stamps">' + stampsAll.slice(0, T1).join('') + '</div>' +
       '<h2 class="sec">World Tour II · Maths masters</h2>' +
       (t1Done ? '' : '<p class="intro" style="--h:var(--teal)">Finish Antarctica to unlock 15 new cities where every level has its own maths rule.</p>') +
@@ -242,6 +256,7 @@
     $('#endless').onclick = () => openLevel(T.endlessConfig((Math.random() * 1e9) | 0));
     $('#help').onclick = () => help(); $('#set').onclick = settings;
     $('#pass').onclick = passport; $('#lbd').onclick = () => leaderboard('wk');
+    $('#evt').onclick = () => eventsPage(); $('#awd').onclick = () => awardsPage();
     app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
     if (!S.seen.rules) { S.seen.rules = 1; save(); help(); }
   }
@@ -302,7 +317,7 @@
     const b = G.b;
     S.saves = S.saves || {};
     S.saves[G.cfg.id] = {
-      cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0]),
+      cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
       st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs },
       hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills
     };
@@ -363,11 +378,11 @@
     G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, nextHint: HINT_EVERY, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
     if (resume) {
       const b = G.b;
-      b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3] }));
+      b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
       G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0;
-    }
+    } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
     app.innerHTML = '<div class="game">' +
@@ -417,6 +432,7 @@
     if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
     if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
     if (G.cfg.timer) { const t = Math.max(0, G.time); ch.push('<span class="chip"' + (t <= 20 ? ' style="color:var(--coral)"' : '') + '>⏱ ' + Math.floor(t / 60) + ':' + pad(t % 60) + '</span>'); }
+    const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
     if (G.combo > 1) ch.push('<span class="combo">Combo ×' + mult().toFixed(2).replace(/\.?0+$/, '') + '</span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
@@ -428,14 +444,14 @@
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
 
   function drawBoard(fx) {
-    const b = G.b; fx = fx || {};
+    const b = G.b, EVN = curEvent(); fx = fx || {};
     let h = '';
     b.cells.forEach((x, i) => {
       let cls = 'cell';
-      if (x.c) cls += ' c'; else { if (x.g) cls += ' g'; if (x.l) cls += ' l'; }
+      if (x.c) cls += ' c'; else { if (x.g) cls += ' g'; if (x.l) cls += ' l'; if (x.t) cls += ' t'; }
       if (i === G.sel) cls += ' s';
       if (fx[i]) cls += ' ' + fx[i];
-      h += '<button class="' + cls + '" data-i="' + i + '" aria-label="' + x.v + (x.c ? ' cleared' : x.l ? ' locked' : x.g ? ' gem' : '') + '">' + x.v + '</button>';
+      h += '<button class="' + cls + '" data-i="' + i + '" aria-label="' + x.v + (x.c ? ' cleared' : x.l ? ' locked' : x.g ? ' gem' : '') + (x.t && !x.c ? ', ' + EVN.item : '') + '">' + x.v + (x.t && !x.c ? '<i class="tok">' + EVN.icon + '</i>' : '') + '</button>';
     });
     $('#board').innerHTML = h;
   }
@@ -494,6 +510,7 @@
   function doMatch(i, j) {
     const b = G.b, now = Date.now();
     G.combo = now - G.lastT < 2500 ? G.combo + 1 : 1; G.lastT = now;
+    const tok = [i, j].filter(k => b.cells[k].t && !b.cells[k].c);
     const res = b.match(i, j), pts = Math.round(res.pts * mult());
     b.score += pts; G.sel = null;
     while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
@@ -503,13 +520,14 @@
     drawBoard({ [i]: 'pop', [j]: 'pop' });
     drawLink(i, j);
     hud(res.gems ? 'gems' : null);
+    if (tok.length) collectTokens(tok);
     if (pts >= 10) toast('+' + pts + (res.fullRows.length ? ' · row cleared!' : ''));
     const after = () => {
       if (!G) return;
       if (res.fullRows.length) { b.collapse(res.fullRows); drawBoard(); hud('rows'); }
       if (goalsMet()) return win();
       if (b.isEmpty()) {
-        G.refills++; b.refill();
+        G.refills++; b.refill(); sprinkle(0);
         if (G.cfg.endless) b.addsLeft++;
         toast(G.cfg.endless ? 'Board cleared! +1 add' : 'Board cleared! Fresh tiles');
         drawBoard(); hud();
@@ -539,7 +557,9 @@
       return;
     }
     if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }
+    const from = G.b.cells.length;
     if (!G.b.addRows()) return;
+    sprinkle(from);
     beep(330, .15, 'triangle'); G.sel = null;
     drawBoard(); hud();
     const w = $('#wrap'); w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' });
@@ -709,6 +729,190 @@
     app.querySelectorAll('.pslot').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
   }
 
+  // ---------- weekly events ----------
+  // Each week (Monday to Sunday) has a theme. Some tiles carry the week's collectable: clear those tiles
+  // in any mode to collect it. Reaching each target pays out a reward; the last one gives a trophy.
+  const PLANE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.2 21.5 3 15 21l-3.6-7.6z" fill="#fff" stroke="#1f6f78" stroke-width="1.7" stroke-linejoin="round"/><path d="M21.5 3 11.4 13.4M11.4 13.4l-.6 5.4 3-3" fill="none" stroke="#1f6f78" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  const EVENTS = [
+    { id: 'plane', icon: PLANE, name: 'Paper Plane Week', item: 'paper plane', hue: '#1f6f78' },
+    { id: 'post', icon: '💌', name: 'Postcard Rally', item: 'postcard', hue: '#ef5b3f' },
+    { id: 'case', icon: '🧳', name: 'Lost Luggage', item: 'suitcase', hue: '#a8642a' },
+    { id: 'balloon', icon: '🎈', name: 'Balloon Festival', item: 'balloon', hue: '#d64161' },
+    { id: 'shell', icon: '🐚', name: 'Seashell Hunt', item: 'seashell', hue: '#2a9d8f' },
+    { id: 'compass', icon: '🧭', name: 'Compass Quest', item: 'compass', hue: '#6a4c93' }
+  ];
+  const EV_GOALS = [{ n: 5, adds: 1 }, { n: 15, freeze: 1 }, { n: 30, adds: 2 }, { n: 50, pts: 250 }, { n: 80, adds: 3 }, { n: 120, adds: 2, trophy: 1 }];
+  const EV_RATE = 0.09;   // share of tiles that carry a collectable
+  function eventFor(wk) {
+    const idx = Math.round((new Date(wk + 'T12:00:00') - new Date('2026-12-07T12:00:00')) / 6048e5);
+    return EVENTS[((idx % EVENTS.length) + EVENTS.length) % EVENTS.length];
+  }
+  function curEvent() {
+    const wk = weekKey(new Date());
+    if (!S.ev || S.ev.wk !== wk) S.ev = { wk, n: 0, got: 0 };
+    return eventFor(wk);
+  }
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : w.endsWith('s') ? 'es' : 's');
+  const evRewardText = k => [k.adds && '+' + plural(k.adds, 'bonus row'), k.freeze && '+1 streak freeze', k.pts && '+' + k.pts + ' leaderboard points', k.trophy && 'event trophy 🏆'].filter(Boolean).join(', ');
+  function evLeft() {
+    const ms = addDays(new Date(S.ev.wk + 'T00:00:00'), 7) - Date.now();
+    return ms > 864e5 ? Math.floor(ms / 864e5) + 'd ' + Math.floor(ms % 864e5 / 36e5) + 'h' : Math.max(0, Math.floor(ms / 36e5)) + 'h ' + Math.max(0, Math.floor(ms % 36e5 / 6e4)) + 'm';
+  }
+  function sprinkle(from) {
+    const cs = G.b.cells;
+    for (let i = from; i < cs.length; i++) if (!cs[i].c && !cs[i].g && Math.random() < EV_RATE) cs[i].t = true;
+  }
+  function collectTokens(idxs) {
+    const e = curEvent();
+    S.ev.n += idxs.length;
+    idxs.forEach((i, k) => flyToken(i, e, k * 90));
+    setTimeout(() => beep(1500, .08, 'sine', .05), 300);
+    let k;
+    while ((k = EV_GOALS[S.ev.got]) && S.ev.n >= k.n) {
+      S.ev.got++;
+      if (k.adds) S.bank.adds += k.adds;
+      if (k.freeze) S.freezes = Math.min(MAX_FREEZES, S.freezes + k.freeze);
+      if (k.pts) award(k.pts);
+      if (k.trophy) { S.trophies = S.trophies || {}; S.trophies[S.ev.wk] = e.id; }
+      const msg = '🎁 ' + k.n + ' ' + e.item + 's! ' + evRewardText(k);
+      setTimeout(() => { toast(msg); beep(1046, .2, 'triangle'); }, 750);
+    }
+    save();
+  }
+  function flyToken(i, e, delay) {
+    const from = $('#board') && $('#board').children[i], to = $('#evchip');
+    if (!from || !to) return;
+    const a = from.getBoundingClientRect(), z = to.getBoundingClientRect();
+    const f = document.createElement('div'); f.className = 'fly'; f.innerHTML = e.icon;
+    f.style.left = (a.left + a.width / 2 - 14) + 'px'; f.style.top = (a.top + a.height / 2 - 14) + 'px';
+    document.body.appendChild(f);
+    const dx = z.left + 18 - (a.left + a.width / 2), dy = z.top + z.height / 2 - (a.top + a.height / 2);
+    f.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'translate(' + dx * .4 + 'px,' + (dy * .4 - 40) + 'px) scale(1.5)', offset: .4 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.6)', opacity: .9 }],
+      { duration: 650, delay, easing: 'ease-in', fill: 'both' }).onfinish = () => {
+      f.remove(); const c = $('#evchip'); if (c) { c.querySelector('b').textContent = S.ev.n; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    };
+  }
+  function eventsPage(back) {
+    stopGame();
+    const e = curEvent(), n = S.ev.n, nx = EV_GOALS[S.ev.got], prev = S.ev.got ? EV_GOALS[S.ev.got - 1].n : 0;
+    const pct = nx ? Math.round(100 * (n - prev) / (nx.n - prev)) : 100;
+    const soon = [1, 2, 3].map(w => { const wk = ymd(addDays(new Date(S.ev.wk + 'T12:00:00'), 7 * w)), x = eventFor(wk);
+      return '<li><span class="md evi">' + x.icon + '</span><span class="mt"><b>' + x.name + '</b><small>From ' + new Date(wk + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '</small></span></li>'; }).join('');
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Weekly event</h1><span class="chip">⏳ ' + evLeft() + '</span></div>' +
+      '<section class="streak evhero" style="background:' + e.hue + '"><div class="flame evbig">' + e.icon + '</div><div class="sbody"><b>' + e.name + '</b>' +
+      '<small>Clear tiles marked with a ' + e.item + ' in any level, daily puzzle or Endless game.</small>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div><small><b>' + n + '</b> collected · ' + (nx ? (nx.n - n) + ' more for: ' + evRewardText(nx) : 'Event complete! Trophy earned 🏆') + '</small></div></section>' +
+      '<h2 class="sec">Rewards</h2><ol class="miles">' + EV_GOALS.map((k, i) => {
+        const done = i < S.ev.got;
+        return '<li class="' + (done ? 'on' : '') + '"><span class="md">' + k.n + '</span><span class="mt"><b>' + (k.trophy ? 'Event champion' : 'Collect ' + k.n) + '</b><small>' + evRewardText(k) + '</small></span><span class="ms">' + (done ? '✓' : '') + '</span></li>';
+      }).join('') + '</ol>' +
+      '<h2 class="sec">Coming up</h2><ol class="miles">' + soon + '</ol>' +
+      '<p class="lbsub" style="text-align:center">A new event starts every Monday. Rewards are added straight to your bonus rows and freezes. Collectables reset when the week ends.</p>';
+    $('#back').onclick = back || home;
+  }
+
+  // ---------- awards ----------
+  function awardList() {
+    const stamps = passportCount(), st = totalStars(), dl = Object.keys(S.daily).length, tro = Object.keys(S.trophies || {}).length, sk = streak();
+    const A = [
+      ['🛂', 'First stamp', 'Beat your first city boss', stamps, 1], ['🧳', 'Globetrotter', 'Collect 5 passport stamps', stamps, 5],
+      ['🌍', 'World traveller', 'Finish World Tour I', bossDone(T.TOUR1 - 1) ? 1 : 0, 1], ['🧠', 'Maths master', 'Finish World Tour II', bossDone(FIXED - 1) ? 1 : 0, 1],
+      ['🗺️', 'Explorer', 'Collect 40 passport stamps', stamps, 40], ['⭐', 'Star collector', 'Earn 100 stars', st, 100], ['🌟', 'Star gazer', 'Earn 300 stars', st, 300],
+      ['📅', 'Regular', 'Finish 7 daily puzzles', dl, 7], ['🗓️', 'Devoted', 'Finish 30 daily puzzles', dl, 30], ['💯', 'Daily century', 'Finish 100 daily puzzles', dl, 100],
+      ['🏃', 'Marathon', 'Score 1,000 in Endless', S.best, 1000], ['🚀', 'Ultra marathon', 'Score 3,000 in Endless', S.best, 3000],
+      ['🏆', 'Event champion', 'Complete a weekly event', tro, 1], ['👑', 'Event legend', 'Complete 5 weekly events', tro, 5]
+    ];
+    for (const m of MILESTONES) A.push(['🔥', m.badge, m.d + '-day daily streak', S.badges[m.badge] ? m.d : Math.min(sk, m.d), m.d]);
+    return A.map(([icon, name, desc, v, goal]) => ({ icon, name, desc, v: Math.min(v, goal), goal, done: v >= goal }));
+  }
+  function awardsPage(back) {
+    stopGame();
+    const L = awardList(), got = L.filter(a => a.done).length;
+    L.sort((a, b) => b.done - a.done);
+    app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Awards</h1><span class="chip">🏅 ' + got + '/' + L.length + '</span></div>' +
+      '<div class="awards">' + L.map(a => '<div class="aw' + (a.done ? ' on' : '') + '"><span class="ai">' + a.icon + '</span><b>' + esc(a.name) + '</b><small>' + a.desc + '</small>' +
+        (a.done ? '<span class="ok">✓ Earned</span>' : '<div class="pbar"><i style="width:' + Math.round(100 * a.v / a.goal) + '%"></i></div><small>' + a.v + ' / ' + a.goal + '</small>') + '</div>').join('') + '</div>';
+    $('#back').onclick = back || home;
+  }
+
+  // ---------- purchases ----------
+  // The phone apps take payment through a store plugin (RevenueCat's Capacitor plugin registers as "Purchases").
+  // Until it is installed and a key is set below, the shop explains instead of selling. The web version has no ads.
+  const STORE_KEY = '';                // RevenueCat public API key for the app, once the products exist
+  const NO_ADS_ID = 'remove_ads';      // entitlement id set up in the store dashboard
+  const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  let storeReady = null;
+  function store() {
+    const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases;
+    if (!P || !STORE_KEY || !isNative()) return null;
+    storeReady = storeReady || P.configure({ apiKey: STORE_KEY }).then(() => P);
+    return storeReady;
+  }
+  const hasNoAds = info => !!(info && info.entitlements && info.entitlements.active && info.entitlements.active[NO_ADS_ID]);
+  function shopInfo(title, text) {
+    modal('<h2>' + title + '</h2><p>' + text + '</p><div class="row"><button class="btn" id="ok">OK</button></div>', () => {});
+    $('#ok').onclick = closeModal;
+  }
+  async function buyNoAds(redraw) {
+    if (S.noAds) return shopInfo('Ads removed', 'Thanks for supporting Tenfold! Ads are switched off on this device.');
+    const st = store();
+    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. There are no ads while testing.' : 'There are no ads in this version. In the iPhone and Android apps, a one-off purchase will remove ads for good.');
+    try {
+      const P = await st, off = await P.getOfferings(), pk = off.current && off.current.availablePackages[0];
+      if (!pk) return shopInfo('Remove ads', 'The shop is unavailable right now. Please try again later.');
+      const r = await P.purchasePackage({ aPackage: pk });
+      if (hasNoAds(r.customerInfo)) { S.noAds = 1; save(); toast('Ads removed. Thank you!'); redraw(); }
+    } catch (e) { toast('Purchase cancelled'); }
+  }
+  async function restorePurchases(redraw) {
+    const st = store();
+    if (!st) return shopInfo('Restore purchases', isNative() ? 'The shop isn’t open in this test version yet, so there’s nothing to restore.' : 'Purchases are made in the iPhone and Android apps. Restore them there from Settings, signed in to the same Apple or Google account.');
+    try {
+      const P = await st, r = await P.restorePurchases();
+      if (hasNoAds(r.customerInfo)) { S.noAds = 1; save(); toast('Purchases restored'); redraw(); }
+      else toast('No purchases found for this account');
+    } catch (e) { toast('Couldn’t reach the store. Try again later'); }
+  }
+
+  // ---------- privacy ----------
+  function privacyPage(back) {
+    stopGame();
+    const draw = () => {
+      app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Privacy</h1></div>' +
+        '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account, no tracking and no analytics. ' +
+        'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name.</p></div>' +
+        '<h2 class="sec">Your choices</h2><div class="setlist">' +
+        '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
+        '<button class="set" id="pad">Personalised ads <span>' + (S.adsPersonal ? 'On' : 'Off') + '</span></button>' +
+        '<p class="pnote">Ads aren’t in the game yet. When they are, Off means you only see ads that aren’t based on your activity.</p></div>' +
+        '<h2 class="sec">Your rights</h2><div class="setlist">' +
+        '<button class="set" id="pol">Read the privacy policy <span>›</span></button>' +
+        '<button class="set" id="exp">Download my data <span>›</span></button>' +
+        '<button class="set danger" id="del">Delete all my data <span>›</span></button>' +
+        '<p class="pnote">Deleting removes your progress, rewards and settings from this device and your points from the leaderboard. It can’t be undone.</p></div>';
+      $('#back').onclick = back || settings;
+      $('#lbs').onclick = () => { S.lbOff = !S.lbOff; save(); push(); toast(S.lbOff ? 'Your points are hidden from the leaderboard' : 'Your points are shown on the leaderboard'); draw(); };
+      $('#pad').onclick = () => { S.adsPersonal = !S.adsPersonal; save(); draw(); };
+      $('#pol').onclick = () => { const w = window.open('privacy-policy.html', '_blank'); if (!w) location.href = 'privacy-policy.html'; };
+      $('#exp').onclick = () => {
+        const data = JSON.stringify({ app: 'Tenfold World Tour', exported: new Date().toISOString(), progress: S }, null, 2);
+        try {
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'tenfold-my-data.json';
+          document.body.appendChild(a); a.click(); a.remove(); toast('Your data file is downloading');
+        } catch (e) { modal('<h2>Your data</h2><textarea class="dump" readonly>' + esc(data) + '</textarea><div class="row"><button class="btn" id="ok">Done</button></div>', () => {}); $('#ok').onclick = closeModal; }
+      };
+      let armed = false;
+      $('#del').onclick = e => {
+        if (!armed) { armed = true; e.currentTarget.firstChild.textContent = 'Tap again to delete everything '; return; }
+        S.lbOff = 1; push();
+        S = { stars: {}, daily: {}, best: 0, sound: true, vibe: true, seen: {} }; normalize();
+        try { localStorage.removeItem(KEY); } catch (er) {}
+        save(); toast('All your data has been deleted'); home();
+      };
+    };
+    draw();
+  }
+
   // ---------- leaderboard (shared with everyone the game is shared with) ----------
   function weekKey(d) { const m = new Date(d); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return ymd(m); }
   function lbPoints() {
@@ -726,8 +930,8 @@
   })();
   function push() {
     if (!DB || !ME) return;
-    const p = lbPoints();
-    writing = writing.then(() => DB.doc('lb/' + ME).set({ wk: p.wk, wp: p.wp, mo: p.mo, mp: p.mp, at: Date.now() })).catch(() => {});
+    const p = lbPoints(), off = !!S.lbOff;
+    writing = writing.then(() => DB.doc('lb/' + ME).set({ wk: p.wk, wp: off ? 0 : p.wp, mo: p.mo, mp: off ? 0 : p.mp, at: Date.now() })).catch(() => {});
   }
   function award(n) {
     const p = lbPoints();

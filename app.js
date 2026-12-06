@@ -284,7 +284,9 @@
     stopGame();
     const tries = (S.fails || {})[cfg.id] || 0, bonus = cfg.endless ? 0 : Math.min(2, Math.floor(tries / 2));
     const base = cfg.base || cfg;
-    cfg = bonus ? Object.assign({}, base, { adds: base.adds + bonus, retryBonus: bonus, base }) : base;
+    // Every attempt (first try, retry, replay) deals a fresh board. The level's rule, goals and limits stay the same.
+    const seed = (Math.random() * 4294967296) >>> 0;
+    cfg = Object.assign({}, base, { seed, base }, bonus ? { adds: base.adds + bonus, retryBonus: bonus } : {});
     G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, nextHint: HINT_EVERY, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;

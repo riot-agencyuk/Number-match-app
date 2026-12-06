@@ -23,7 +23,8 @@ for (let ch = 0; ch < T.FIXED + 30; ch++) {
   const row = [];
   for (let lv = 0; lv < 10; lv++) {
     const cfg = T.levelConfig(ch, lv); let w = 0;
-    for (let s = 0; s < N; s++) w += play(cfg, s * 7919 + 1, true);
+    // each trial deals a fresh random board, as the game does on every attempt
+    for (let s = 0; s < N; s++) w += play(Object.assign({}, cfg, { seed: T.hashStr(cfg.id + ':' + s) }), s * 7919 + 1, true);
     row.push(String(Math.round(100 * w / N)).padStart(3));
   }
   console.log(T.chapterDef(ch).name.padEnd(15), row.join(' '));

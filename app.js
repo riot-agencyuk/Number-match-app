@@ -177,6 +177,7 @@
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
     '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
+    '<li><b>Level goals:</b> score points, collect gems, clear rows, or <b>clear the board</b> (remove every number). Boss levels mix gems and points.</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
     '<div class="mini"><span class="s">3</span><span class="c">5</span><span class="s">7</span></div>';
@@ -358,7 +359,7 @@
   // Warning card shown before a hard level starts.
   function hardCard(cfg) {
     const g = cfg.goals, C = CH(cfg.chapter), first = !S.stars[cfg.id];
-    const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : 'Clear ' + g.rows + ' rows';
+    const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : g.clear ? 'Clear every number' : 'Clear ' + g.rows + ' rows';
     const bits = g.score ? ['🎯 Big target: ' + goal, '➕ ' + plural(cfg.adds, 'extra row') + ' to keep you going'] : ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
     if (cfg.locks) bits.push('🔒 More padlocked tiles');
     if (cfg.timer) bits.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
@@ -432,6 +433,7 @@
     drawBoard(); hud(); checkStuck();
     if (resume) { toast('Welcome back! Carry on where you left off'); if (G.b.cells.length > 45) { const w = $('#wrap'); w.scrollTop = w.scrollHeight; } }
     else if (cfg.tour >= 2) ruleCard(cfg);
+    else if (cfg.goals.clear) toast('Goal: clear every number on the board' + (cfg.retryBonus ? ' · retry bonus +' + cfg.retryBonus + ' rows' : ''));
     else if (cfg.retryBonus) toast('Retry bonus: +' + cfg.retryBonus + ' add rows');
   }
   function ruleCard(cfg) {
@@ -444,7 +446,7 @@
   function goalsMet() {
     const g = G.cfg.goals, b = G.b;
     if (G.cfg.endless) return false;
-    return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows);
+    return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows) && (!g.clear || b.isEmpty());
   }
 
   function hud(bumpKey) {
@@ -452,6 +454,7 @@
     ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
     if (g.gems) ch.push('<span class="chip' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + '</span>');
     if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
+    if (g.clear) { const n = b.cells.filter(x => !x.c).length; ch.push('<span class="chip' + (!n ? ' done' : '') + '">🧹 Clear ' + n + '</span>'); }
     if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
     if (G.cfg.timer) { const t = Math.max(0, G.time); ch.push('<span class="chip"' + (t <= 20 ? ' style="color:var(--coral)"' : '') + '>⏱ ' + Math.floor(t / 60) + ':' + pad(t % 60) + '</span>'); }
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');

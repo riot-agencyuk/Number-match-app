@@ -122,7 +122,7 @@
   const LEVELS_PER_CHAPTER = 10;
   let HARD_K = 1.5;   // strength of hard levels (tuned with tools/simulate.js)
   // goal pattern per level slot in a chapter
-  const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'rows', 'gems', 'score', 'boss'];
+  const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'clear', 'gems', 'score', 'boss'];
 
   function levelConfig(ch, lv) {
     const C = chapterDef(ch), m = C.mech;
@@ -143,6 +143,7 @@
     if (kind === 'score') goals.score = scoreN;
     if (kind === 'gems') goals.gems = gemN;
     if (kind === 'rows') goals.rows = rowsN;
+    if (kind === 'clear') { goals.clear = 1; adds += t < 0.5 ? 1 : 2; }   // clear every number on the board
     if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
     // Hard levels: slots 5 and 8 of each city (only 8 in Lisbon, none on breather expeditions).
     // Easy cities get the biggest jump; late cities, already tough, get a smaller one.

@@ -178,7 +178,7 @@
     '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
     '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
-    '<li><b>Level goals:</b> score points, collect gems, clear rows, or <b>clear the board</b> (remove every number). Boss levels mix gems and points.</li>' +
+    '<li><b>Level goals:</b> score points, collect gems, <b>clear numbers</b> (cross out that many numbers from the strip above the board), or <b>clear the board</b> (remove every number). Boss levels mix gems and points.</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
     '<div class="mini"><span class="s">3</span><span class="c">5</span><span class="s">7</span></div>';
@@ -323,8 +323,8 @@
     S.saves = S.saves || {};
     S.saves[G.cfg.id] = {
       cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
-      st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs },
-      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills, dc: G.dc || 0
+      st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs, numsCleared: b.numsCleared },
+      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills
     };
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
@@ -360,7 +360,7 @@
   // Warning card shown before a hard level starts.
   function hardCard(cfg) {
     const g = cfg.goals, C = CH(cfg.chapter), first = !S.stars[cfg.id];
-    const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : g.clear ? 'Clear every number' : 'Clear ' + g.rows + ' rows';
+    const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : g.clear ? 'Clear every number' : g.nums ? 'Clear ' + g.nums + ' numbers' : 'Clear ' + g.rows + ' rows';
     const bits = g.score ? ['🎯 Big target: ' + goal, '➕ ' + plural(cfg.adds, 'extra row') + ' to keep you going'] : ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
     if (cfg.locks) bits.push('🔒 More padlocked tiles');
     if (cfg.timer) bits.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
@@ -405,7 +405,7 @@
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
-      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0; G.dc = resume.dc || 0;
+      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
     } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -448,7 +448,7 @@
   function goalsMet() {
     const g = G.cfg.goals, b = G.b;
     if (G.cfg.endless) return false;
-    return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows) && (!g.clear || b.isEmpty());
+    return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows) && (!g.nums || b.numsCleared >= g.nums) && (!g.clear || b.isEmpty());
   }
 
   function hud(bumpKey) {
@@ -457,6 +457,7 @@
     if (g.gems) ch.push('<span class="chip' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + '</span>');
     if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
     if (g.clear) { const n = b.cells.filter(x => !x.c).length; ch.push('<span class="chip' + (!n ? ' done' : '') + '">🧹 Clear ' + n + '</span>'); }
+    if (g.nums) ch.push('<span class="chip' + (b.numsCleared >= g.nums ? ' done' : '') + (bumpKey === 'nums' ? ' bump' : '') + '">Numbers ' + Math.min(b.numsCleared, g.nums) + '/' + g.nums + '</span>');
     if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
     if (G.cfg.timer) { const t = Math.max(0, G.time); ch.push('<span class="chip"' + (t <= 20 ? ' style="color:var(--coral)"' : '') + '>⏱ ' + Math.floor(t / 60) + ':' + pad(t % 60) + '</span>'); }
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
@@ -568,12 +569,10 @@
     const b = G.b, now = Date.now();
     G.combo = now - G.lastT < 2500 ? G.combo + 1 : 1; G.lastT = now;
     const tok = [i, j].filter(k => b.cells[k].t && !b.cells[k].c);
-    const liveVals = () => new Set(b.cells.filter(x => !x.c).map(x => x.v)), before = liveVals();
-    const res = b.match(i, j);
+    const res = b.match(i, j), gone = res.gone;
     // Number fully cleared: each one in a game is worth 25 more than the last (25, 50, 75…), with no cap.
-    const now2 = liveVals(), gone = [...before].filter(v => !now2.has(v)).sort();
     let dBonus = 0;
-    for (const v of gone) { G.dc = (G.dc || 0) + 1; dBonus += 25 * G.dc; }
+    for (let k = gone.length - 1; k >= 0; k--) dBonus += 25 * (b.numsCleared - k);
     dBonus = Math.round(dBonus * stageMult());
     const pts = Math.round(res.pts * mult() * stageMult()) + dBonus;
     b.score += pts; G.sel = null;
@@ -583,7 +582,7 @@
     buzz(15);
     drawBoard({ [i]: 'pop', [j]: 'pop' });
     drawLink(i, j);
-    hud(res.gems ? 'gems' : null);
+    hud(res.gems ? 'gems' : gone.length ? 'nums' : null);
     if (tok.length) collectTokens(tok);
     if (dBonus) toast('All ' + gone.join(' & ') + 's cleared! +' + dBonus);
     else if (pts >= 10) toast('+' + pts + (res.fullRows.length ? ' · row cleared!' : ''));

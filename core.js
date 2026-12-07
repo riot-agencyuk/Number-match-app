@@ -122,7 +122,7 @@
   const LEVELS_PER_CHAPTER = 10;
   let HARD_K = 1.5;   // strength of hard levels (tuned with tools/simulate.js)
   // goal pattern per level slot in a chapter
-  const PATTERN = ['score', 'gems', 'rows', 'gems', 'score', 'gems', 'clear', 'gems', 'score', 'boss'];
+  const PATTERN = ['score', 'gems', 'nums', 'gems', 'score', 'gems', 'clear', 'gems', 'score', 'boss'];
 
   function levelConfig(ch, lv) {
     const C = chapterDef(ch), m = C.mech;
@@ -143,6 +143,7 @@
     if (kind === 'score') goals.score = scoreN;
     if (kind === 'gems') goals.gems = gemN;
     if (kind === 'rows') goals.rows = rowsN;
+    if (kind === 'nums') goals.nums = Math.min(7, 4 + Math.round(t * 3));   // fully clear this many numbers (1-9)
     if (kind === 'clear') { goals.clear = 1; adds += t < 0.5 ? 1 : 2; }   // clear every number on the board
     if (kind === 'boss') { goals.gems = gemN + 2; goals.score = Math.round(scoreN * 0.8 / 10) * 10; adds = Math.max(2, adds); }
     // Hard levels: slots 5 and 8 of each city (only 8 in Lisbon, none on breather expeditions).
@@ -159,6 +160,7 @@
       } else adds = Math.max(1, adds - cut);
       if (goals.gems) goals.gems = Math.round(goals.gems * (1 + 0.4 * h));
       if (goals.rows) goals.rows = goals.rows + Math.round(2 * h);
+      if (goals.nums) goals.nums = Math.min(9, goals.nums + Math.round(h));
       locks = Math.max(locks, 0.1 * h);
     }
     return {
@@ -200,7 +202,7 @@
     this.cells = [];
     this.addsLeft = cfg.adds;
     this.gemsPending = 0;
-    this.gemsGot = 0; this.score = 0; this.rowsCleared = 0; this.pairs = 0;
+    this.gemsGot = 0; this.score = 0; this.rowsCleared = 0; this.pairs = 0; this.numsCleared = 0;
     this.generate();
   }
   Board.prototype.generate = function () {
@@ -319,6 +321,9 @@
     const a = this.cells[i], b = this.cells[j];
     a.c = b.c = true;
     this.pairs++;
+    // a number is fully cleared when no live tile with that value is left
+    const gone = [...new Set([a.v, b.v])].filter(v => !this.cells.some(x => !x.c && x.v === v)).sort();
+    this.numsCleared += gone.length;
     let gems = (a.g ? 1 : 0) + (b.g ? 1 : 0);
     this.gemsGot += gems;
     const unlocked = [];
@@ -334,7 +339,7 @@
     pts += fullRows.length * 10;
     const empty = this.cells.every(x => x.c);
     if (empty) pts += 150;
-    return { gap, gems, unlocked, fullRows, empty, pts };
+    return { gap, gems, unlocked, fullRows, empty, pts, gone };
   };
   Board.prototype.collapse = function (rows) {
     const sorted = rows.slice().sort((a, b) => b - a);

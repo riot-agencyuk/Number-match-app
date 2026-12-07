@@ -1,6 +1,6 @@
 // Plays every level with a simple greedy bot to check difficulty. Usage: node tools/simulate.js
 const T = require('../core.js');
-function met(b, g) { return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows) && (!g.clear || b.isEmpty()); }
+function met(b, g) { return (!g.score || b.score >= g.score) && (!g.gems || b.gemsGot >= g.gems) && (!g.rows || b.rowsCleared >= g.rows) && (!g.nums || b.numsCleared >= g.nums) && (!g.clear || b.isEmpty()); }
 function play(cfg, botSeed, smart) {
   const b = new T.Board(cfg), r = T.mulberry32(botSeed);
   for (let step = 0; step < 5000; step++) {

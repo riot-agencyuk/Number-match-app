@@ -79,7 +79,7 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .cell{position:relative;aspect-ratio:1;border-radius:10px;background:var(--tile);border:1px solid var(--line);font-family:Fredoka;font-weight:600;font-size:clamp(20px,6.4vw,30px);display:grid;place-items:center;transition:background .12s,transform .12s}
 .cell.c{background:transparent;border-color:transparent;color:color-mix(in srgb,var(--ink) 22%,transparent);font-size:clamp(14px,4vw,18px)}
 .cell.s{background:var(--sel);border-color:var(--sun);transform:scale(1.06)}
-.cell.h{animation:hint 1s ease-in-out 2}
+.cell.h{animation:hint 1s ease-in-out infinite}
 @keyframes hint{50%{background:var(--sun);color:#1d2b2f}}
 .cell.x{animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}

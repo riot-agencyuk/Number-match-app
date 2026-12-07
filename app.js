@@ -473,6 +473,7 @@
       let cls = 'cell';
       if (x.c) cls += ' c'; else { if (x.g) cls += ' g'; if (x.l) cls += ' l'; if (x.t) cls += ' t'; }
       if (i === G.sel) cls += ' s';
+      if (G.hl && !x.c && G.hl.includes(i)) cls += ' h';
       if (fx[i]) cls += ' ' + fx[i];
       h += '<button class="' + cls + '" data-i="' + i + '" aria-label="' + x.v + (x.c ? ' cleared' : x.l ? ' locked' : x.g ? ' gem' : '') + (x.t && !x.c ? ', ' + EVN.item : '') + '">' + x.v + (x.t && !x.c ? '<i class="tok">' + EVN.icon + '</i>' : '') + '</button>';
     });
@@ -598,6 +599,15 @@
     checkStuck(); saveGame();
   }
 
+  // The hinted pair keeps flashing until the next tap anywhere on the screen.
+  function showHint(p, q) {
+    G.hl = [p, q]; drawBoard();
+    setTimeout(() => document.addEventListener('pointerdown', clearHint, { capture: true, once: true }), 0);
+  }
+  function clearHint() {
+    if (!G || !G.hl) return;
+    G.hl = null; document.querySelectorAll('.cell.h').forEach(c => c.classList.remove('h'));
+  }
   function hint() {
     if (!G || G.over) return;
     if (!G.hints && !dailyHintsLeft()) return outOfHints();
@@ -606,7 +616,7 @@
     mv.sort((x, y) => (b.cells[y[0]].g + b.cells[y[1]].g) - (b.cells[x[0]].g + b.cells[x[1]].g));
     const [p, q] = mv[0]; G.sel = null;
     if (G.hints) G.hints--; else { hintDay().used++; save(); }
-    drawBoard({ [p]: 'h', [q]: 'h' }); hud();
+    showHint(p, q); hud();
     const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 

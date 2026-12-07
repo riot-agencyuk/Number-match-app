@@ -53,6 +53,10 @@
     { tour: 2, name: 'Ushuaia', country: 'Argentina', hue: '#7fb7be', mech: { fam: ['diff', 'prod', 'mult', 'double'], timer: 1, locks: 2, lean: 2 }, intro: 'The end of the world. The ultimate maths master test.' }
   ];
   const TOUR1 = 15, FIXED = CHAPTERS.length; // 30 hand-made cities, then the endless tour
+  // Expeditions live at chapter 1000+ so future hand-made tours can take 30, 45, 60… without touching saved progress.
+  // To add a tour later: append its cities to CHAPTERS (FIXED grows) and nextCh/prevCh still link the last one to EXP.
+  const EXP = 1000;
+  const nextCh = c => c === FIXED - 1 ? EXP : c + 1, prevCh = c => c === EXP ? FIXED - 1 : c - 1;
 
   // ---------- Endless tour: a new city forever ----------
   const PLACES = ('Vienna|Austria,Prague|Czechia,Budapest|Hungary,Kraków|Poland,Venice|Italy,Barcelona|Spain,Seville|Spain,Amsterdam|Netherlands,' +
@@ -68,7 +72,7 @@
   const ALL_FAMS = ['sum', 'diff', 'prod', 'mult', 'double'];
   function chapterDef(ch) {
     if (ch < FIXED) return CHAPTERS[ch];
-    const n = ch - FIXED, rng = mulberry32(hashStr('exp:' + n));
+    const n = ch - EXP, rng = mulberry32(hashStr('exp:' + n));
     const lap = Math.floor(n / PLACES.length), pl = PLACES[n % PLACES.length].split('|');
     const rest = n % 5 === 4;                       // every 5th expedition is a breather
     const fam = ALL_FAMS.filter(() => rng() < 0.5);
@@ -368,6 +372,6 @@
   Board.prototype.isEmpty = function () { return this.cells.every(x => x.c); };
   Board.prototype.gemsOnBoard = function () { return this.cells.filter(x => x.g && !x.c).length; };
 
-  const api = { setHardK: k => { HARD_K = k; }, COLS, CHAPTERS, TOUR1, FIXED, chapterDef, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
+  const api = { setHardK: k => { HARD_K = k; }, COLS, CHAPTERS, TOUR1, FIXED, EXP, nextCh, prevCh, chapterDef, rulesLabel, ruleExamples, LEVELS_PER_CHAPTER, levelConfig, dailyConfig, endlessConfig, Board, mulberry32, hashStr };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tenfold = api;
 })(this);

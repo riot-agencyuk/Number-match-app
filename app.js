@@ -14,13 +14,15 @@
   const today = () => ymd(new Date());
   const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
   const starStr = n => '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat(3 - n);
-  const NLV = T.LEVELS_PER_CHAPTER, FIXED = T.FIXED, CH = c => T.chapterDef(c);
+  const NLV = T.LEVELS_PER_CHAPTER, FIXED = T.FIXED, EXP = T.EXP, CH = c => T.chapterDef(c);
+  // every chapter with a stamp, in tour order: hand-made tours, then expeditions
+  const doneChapters = () => { const o = []; for (let c = 0; c < FIXED; c++) if (bossDone(c)) o.push(c); for (let c = EXP; bossDone(c); c++) o.push(c); return o; };
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const bossDone = c => !!S.stars[c + '-' + (NLV - 1)];
-  const lvUnlocked = (c, l) => (c === 0 && l === 0) || (l > 0 ? !!S.stars[c + '-' + (l - 1)] : !!S.stars[(c - 1) + '-' + (NLV - 1)]);
+  const lvUnlocked = (c, l) => (c === 0 && l === 0) || (l > 0 ? !!S.stars[c + '-' + (l - 1)] : !!S.stars[T.prevCh(c) + '-' + (NLV - 1)]);
   const chStars = c => { let n = 0; for (let l = 0; l < NLV; l++) n += S.stars[c + '-' + l] || 0; return n; };
   function nextLevel() {
-    for (let c = 0; c < 100000; c++) for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) return [c, l];
+    for (let c = 0; c < EXP + 100000; c = T.nextCh(c)) for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) return [c, l];
     return [0, 0];
   }
   // ---------- daily streak & rewards ----------
@@ -29,6 +31,13 @@
   function normalize() {
     if (!S.ontime) S.ontime = Object.assign({}, S.daily);
     S.frozen = S.frozen || {}; S.claimed = S.claimed || {}; S.badges = S.badges || {};
+    if (!S.expAt) {
+      const mv = o => { if (!o) return o; const r = {}; for (const [k, v] of Object.entries(o)) { const m = /^(\d+)(-.*)?$/.exec(k); r[m && +m[1] >= FIXED && +m[1] < EXP ? (+m[1] - FIXED + EXP) + (m[2] || '') : k] = v; } return r; };
+      S.stars = mv(S.stars); S.fails = mv(S.fails); S.stampDates = mv(S.stampDates); S.saves = mv(S.saves);
+      for (const sv of Object.values(S.saves || {})) if (sv.cfg && sv.cfg.chapter >= FIXED && sv.cfg.chapter < EXP) sv.stale = 1;
+      for (const k in S.saves || {}) if (S.saves[k].stale) delete S.saves[k];
+      S.expAt = EXP;
+    }
     S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.bank.h = S.bank.h || 0; S.freezes = S.freezes || 0;
     S.hday = S.hday || { d: '', used: 0, extra: 0 };
   }
@@ -313,8 +322,8 @@
   function tourList(t) {
     if (t === 0) return [...Array(T.TOUR1).keys()];
     if (t === 1) return [...Array(FIXED - T.TOUR1).keys()].map(k => k + T.TOUR1);
-    let c = FIXED; while (bossDone(c)) c++;
-    const out = []; for (let k = Math.max(FIXED, c - 7); k <= c + 2; k++) out.push(k); return out;
+    let c = EXP; while (bossDone(c)) c++;
+    const out = []; for (let k = Math.max(EXP, c - 7); k <= c + 2; k++) out.push(k); return out;
   }
   function cityCard(c, nc) {
     const d = CH(c), open = lvUnlocked(c, 0), done = bossDone(c);
@@ -323,7 +332,7 @@
       return '<i class="' + (st ? 'on' : '') + (l === NLV - 1 ? ' boss' : '') + (cfg.hard ? ' hard' : '') + (open && l === nl ? ' cur' : '') + '"></i>'; }).join('');
     const label = d.tour === 3 ? 'Expedition ' + d.exp : 'Stop ' + (c % T.TOUR1 + 1) + ' of ' + T.TOUR1;
     let btn;
-    if (!open) btn = '<button class="btn pcb" disabled>🔒 Finish ' + esc(CH(c - 1).name) + '</button>';
+    if (!open) btn = '<button class="btn pcb" disabled>🔒 Finish ' + esc(CH(T.prevCh(c)).name) + '</button>';
     else if (nl < 0) btn = '<button class="btn alt pcb" data-open="' + c + '">Replay levels</button>';
     else { const cfg = T.levelConfig(c, nl); btn = '<button class="btn pcb"' + (c === nc ? ' id="go"' : '') + ' data-c="' + c + '" data-l="' + nl + '">' + (cfg.hard ? '🔥 ' : nl === NLV - 1 ? '👑 ' : '▶ ') + 'Play ' + esc(d.name) + ' ' + (nl + 1) + '</button>'; }
     return '<article class="pc' + (open ? '' : ' locked') + (done ? ' done' : '') + '" data-ch="' + c + '" style="--h:' + d.hue + '">' +
@@ -336,7 +345,7 @@
     const saved = applyFreezes();
     if (saved) setTimeout(() => toast('Streak saved! ' + saved + ' freeze' + (saved > 1 ? 's' : '') + ' used'), 300);
     const [nc] = nextLevel(), td = today(), EV = curEvent(), sv = latestSave();
-    const curTour = nc >= FIXED ? 2 : nc >= T.TOUR1 ? 1 : 0;
+    const curTour = nc >= EXP ? 2 : nc >= T.TOUR1 ? 1 : 0;
     if (homeTour === null) homeTour = curTour;
     const list = tourList(homeTour), tourOpen = [true, !!bossDone(T.TOUR1 - 1), !!bossDone(FIXED - 1)][homeTour];
     const nx = EV_GOALS[S.ev.got], evPct = nx ? Math.round(100 * S.ev.n / nx.n) : 100;
@@ -822,7 +831,7 @@
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
       else {
         if (!old) { S.stampDates = S.stampDates || {}; S.stampDates[cfg.chapter] = today(); stamped = 1; giveHints(3); }
-        next = [cfg.chapter + 1, 0];
+        next = [T.nextCh(cfg.chapter), 0];
         title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked'
           : cfg.chapter === FIXED - 1 ? 'Maths master! The endless tour begins'
           : CH(cfg.chapter).name + ' stamped!';
@@ -866,7 +875,7 @@
   }
 
   // ---------- passport ----------
-  function passportCount() { let n = 0; for (let c = 0; bossDone(c) || c < FIXED; c++) if (bossDone(c)) n++; return n; }
+  function passportCount() { return doneChapters().length; }
   function stampHtml(c, opts) {
     const d = CH(c), open = lvUnlocked(c, 0), label = d.tour === 3 ? 'Expedition ' + d.exp : 'Stop ' + (c % T.TOUR1 + 1);
     return '<button class="stamp' + (open ? '' : ' locked') + (opts && opts.round ? ' round' : '') + '" style="--h:' + d.hue + ';--r:' + ((c * 37) % 11 - 5) + 'deg" data-ch="' + c + '"' + (open ? '' : ' disabled') + '>' +
@@ -874,8 +883,8 @@
       '<span class="st">' + (bossDone(c) ? '✓ Stamped · ★ ' + chStars(c) : open ? '★ ' + chStars(c) + '/' + NLV * 3 : 'Locked') + '</span></button>';
   }
   function expeditionStamps() {
-    let c = FIXED; while (bossDone(c)) c++;
-    const from = Math.max(FIXED, c - 3), list = [];
+    let c = EXP; while (bossDone(c)) c++;
+    const from = Math.max(EXP, c - 3), list = [];
     for (let k = from; k <= c + 2; k++) list.push(stampHtml(k));
     return '<div class="stamps">' + list.join('') + '</div>';
   }
@@ -937,11 +946,11 @@
     $('#pass').onclick = () => { closeModal(); passport(); };
     $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1]));
   }
-  function bossCount() { let k = 0; for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) k++; return k; }
+  function bossCount() { return doneChapters().length; }
   function passport() {
     stopGame();
     const got = [];
-    for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) got.push('<button class="pslot" data-ch="' + c + '" aria-label="' + esc(CH(c).name) + '">' + stampSVG(c) + '</button>');
+    for (const c of doneChapters()) got.push('<button class="pslot" data-ch="' + c + '" aria-label="' + esc(CH(c).name) + '">' + stampSVG(c) + '</button>');
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Passport</h1><span class="chip">' + got.length + (got.length === 1 ? ' stamp' : ' stamps') + '</span></div>' +
       (got.length ? '<div class="pbook">' + got.join('') + '</div>'
         : '<p class="intro" style="--h:var(--coral)">No stamps yet. Beat a city’s boss level (level 10) to stamp your passport.</p>') + tabbar('pass');

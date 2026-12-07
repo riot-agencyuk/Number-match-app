@@ -19,7 +19,7 @@ function play(cfg, botSeed, smart) {
   return false;
 }
 const N = 40;
-for (let ch = 0; ch < T.FIXED + 30; ch++) {
+for (let ch = 0; ch < T.EXP + 30; ch = T.nextCh(ch)) {
   const row = [];
   for (let lv = 0; lv < 10; lv++) {
     const cfg = T.levelConfig(ch, lv); let w = 0;

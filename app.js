@@ -189,8 +189,9 @@
     if (window.TenfoldTutorial) window.TenfoldTutorial($('#tutbox'), { rules, start: inGame && rules && !(rules.length === 1 && rules[0].t === 'sum' && rules[0].n === 10) ? 1 : 0 });
     $('#ok').onclick = closeModal;
   }
-  function settings() {
+  function settings(back) {
     stopGame();
+    const goBack = typeof back === 'function' ? back : home;
     const draw = () => {
       const e = curEvent(), L = awardList();
       app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Settings</h1></div>' +
@@ -207,7 +208,7 @@
         '<h2 class="sec">Privacy</h2><div class="setlist">' +
         '<button class="set" id="prv"><em class="si">🔒</em>Privacy rights <span>›</span></button></div>' +
         '<p class="lbsub" style="text-align:center">Tenfold World Tour · progress is saved on this device</p>';
-      $('#back').onclick = home;
+      $('#back').onclick = goBack;
       $('#snd').onclick = () => { S.sound = !S.sound; save(); draw(); };
       $('#vib').onclick = () => { S.vibe = !S.vibe; save(); draw(); };
       $('#hlp').onclick = () => help();
@@ -221,48 +222,177 @@
   }
 
   // ---------- home ----------
+  // ---------- city skylines (drawn in code, one per city) ----------
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mixC = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const LANDMARK = { Lisbon: 'castle', Marrakesh: 'dome', Cairo: 'pyramid', Istanbul: 'dome', Mumbai: 'arch', Kathmandu: 'stupa', Bangkok: 'stupa',
+    Tokyo: 'pagoda', Sydney: 'sails', 'Rio de Janeiro': 'peak', 'Mexico City': 'steps', 'New York': 'spire', 'Reykjavík': 'mountain', 'Cape Town': 'mesa',
+    Antarctica: 'iceberg', Dublin: 'castle', Paris: 'tower', Rome: 'colosseum', Athens: 'temple', Petra: 'temple', Dubai: 'spire', Zanzibar: 'palms',
+    Hanoi: 'pagoda', Seoul: 'pagoda', Auckland: 'spire', Honolulu: 'palms', Lima: 'arch', Havana: 'lighthouse', Vancouver: 'mountain', Ushuaia: 'lighthouse',
+    Amsterdam: 'windmill', 'San Francisco': 'bridge', Kyoto: 'pagoda', Lapland: 'iceberg', Svalbard: 'iceberg', Nuuk: 'iceberg', Patagonia: 'mountain', Luxor: 'pyramid',
+    Santorini: 'dome', 'Siem Reap': 'stupa', Chicago: 'spire', 'Hong Kong': 'spire', Singapore: 'wheel', Venice: 'bridge', Budapest: 'bridge', Prague: 'castle',
+    Edinburgh: 'castle', Barcelona: 'spire', Fiji: 'palms', Tahiti: 'palms', Seychelles: 'palms', Bali: 'palms', 'Victoria Falls': 'mesa', Cusco: 'steps',
+    Cancún: 'steps', Bergen: 'mountain', Lucerne: 'mountain', Queenstown: 'mountain', Hobart: 'lighthouse', Bermuda: 'lighthouse', Porto: 'bridge', Taipei: 'spire',
+    Athens2: 'temple', Kandy: 'stupa', 'Luang Prabang': 'stupa', Busan: 'bridge', Cappadocia: 'mesa', London: 'wheel' };
+  const LM_ALL = ['castle', 'dome', 'pyramid', 'arch', 'stupa', 'pagoda', 'sails', 'peak', 'steps', 'spire', 'mountain', 'mesa', 'iceberg', 'tower', 'colosseum', 'temple', 'palms', 'lighthouse', 'windmill', 'bridge', 'wheel'];
+  const WATER = { sails: 1, bridge: 1, lighthouse: 1, palms: 1, iceberg: 1 };
+  let skyUid = 0;
+  function landmark(type, x, ink, light) {
+    const B = 168, P = (d, f) => '<path d="' + d + '" fill="' + (f || ink) + '"/>', R = (x0, y0, w, h, f) => '<rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '" fill="' + (f || ink) + '"/>';
+    switch (type) {
+      case 'tower': return P(`M${x - 34} ${B}L${x - 7} 70L${x - 4} 34L${x} 8L${x + 4} 34L${x + 7} 70L${x + 34} ${B}L${x + 18} ${B}Q${x} 122 ${x - 18} ${B}Z`) +
+        R(x - 16, 106, 32, 5) + R(x - 9, 66, 18, 4);
+      case 'dome': return R(x - 34, 116, 68, 52) + P(`M${x - 30} 118Q${x - 30} 72 ${x} 64Q${x + 30} 72 ${x + 30} 118Z`) + R(x - 1.5, 44, 3, 22) +
+        R(x - 56, 74, 9, 94) + P(`M${x - 58} 76L${x - 51.5} 54L${x - 45} 76Z`) + R(x + 47, 74, 9, 94) + P(`M${x + 45} 76L${x + 51.5} 54L${x + 58} 76Z`);
+      case 'pyramid': return P(`M${x - 86} ${B}L${x - 6} 74L${x + 74} ${B}Z`) + P(`M${x + 30} ${B}L${x + 82} 112L${x + 134} ${B}Z`, light) + P(`M${x - 6} 74L${x + 74} ${B}L${x + 20} ${B}Z`, light);
+      case 'arch': return R(x - 50, 92, 100, 76) + R(x - 56, 84, 112, 10) + R(x - 40, 66, 14, 20) + R(x + 26, 66, 14, 20) +
+        P(`M${x - 18} ${B}V124Q${x} 100 ${x + 18} 124V${B}Z`, light);
+      case 'stupa': return R(x - 46, 150, 92, 18) + R(x - 34, 136, 68, 16) + P(`M${x - 28} 138Q${x - 30} 98 ${x} 92Q${x + 30} 98 ${x + 28} 138Z`) +
+        P(`M${x - 8} 94L${x} 30L${x + 8} 94Z`) + R(x - 10, 86, 20, 8);
+      case 'pagoda': { let s = ''; for (let k = 0; k < 4; k++) { const w = 70 - k * 13, y = 150 - k * 26; s += R(x - w / 2 + 8, y, w - 16, 18) + P(`M${x - w / 2 - 10} ${y + 2}Q${x - w / 2} ${y - 8} ${x} ${y - 10}Q${x + w / 2} ${y - 8} ${x + w / 2 + 10} ${y + 2}Z`); }
+        return s + R(x - 1.5, 38, 3, 26) + R(x - 30, 162, 60, 6); }
+      case 'sails': return R(x - 70, 150, 150, 18) + P(`M${x - 64} 152Q${x - 54} 96 ${x - 18} 84Q${x - 30} 120 ${x - 26} 152Z`) +
+        P(`M${x - 30} 152Q${x - 18} 86 ${x + 22} 72Q${x + 8} 116 ${x + 12} 152Z`, light) + P(`M${x + 6} 152Q${x + 22} 100 ${x + 60} 94Q${x + 44} 124 ${x + 48} 152Z`);
+      case 'peak': return P(`M${x - 110} ${B}Q${x - 40} 110 ${x - 6} 64Q${x + 8} 58 ${x + 22} 74Q${x + 70} 120 ${x + 120} ${B}Z`) +
+        R(x + 4, 30, 4, 32, '#fff') + R(x - 6, 38, 24, 4, '#fff');
+      case 'steps': { let s = ''; for (let k = 0; k < 5; k++) s += R(x - 70 + k * 12, 152 - k * 18, 140 - k * 24, 18); return s + R(x - 12, 52, 24, 12) + P(`M${x - 6} ${B}V80H${x + 6}V${B}Z`, light); }
+      case 'spire': return R(x - 14, 60, 28, 108) + P(`M${x - 14} 62L${x} 28L${x + 14} 62Z`) + R(x - 1.5, 6, 3, 26) + R(x - 30, 100, 16, 68, light) + R(x + 14, 86, 18, 82, light);
+      case 'mountain': return P(`M${x - 120} ${B}L${x - 30} 70L${x + 10} 104L${x + 46} 58L${x + 130} ${B}Z`) +
+        P(`M${x - 46} 86L${x - 30} 70L${x - 16} 86L${x - 26} 82Z`, '#fff') + P(`M${x + 32} 74L${x + 46} 58L${x + 60} 76L${x + 48} 72Z`, '#fff');
+      case 'mesa': return P(`M${x - 130} ${B}L${x - 86} 96L${x + 70} 92L${x + 120} ${B}Z`) + P(`M${x - 86} 96L${x + 70} 92L${x + 66} 100L${x - 82} 104Z`, light);
+      case 'iceberg': return P(`M${x - 70} 150L${x - 40} 84L${x - 10} 100L${x + 16} 62L${x + 64} 150Z`, '#fff') + P(`M${x + 16} 62L${x + 64} 150H${x + 10}L${x + 2} 104Z`, light);
+      case 'colosseum': { let s = P(`M${x - 74} ${B}V96Q${x} 76 ${x + 74} 96V${B}Z`); for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) s += R(x - 62 + k * 18, 106 + r * 20, 9, 13, light); return s; }
+      case 'temple': { let s = R(x - 70, 154, 140, 14) + R(x - 64, 98, 128, 8) + P(`M${x - 70} 98L${x} 70L${x + 70} 98Z`); for (let k = 0; k < 7; k++) s += R(x - 60 + k * 19, 106, 9, 48); return s; }
+      case 'palms': { let s = ''; for (const [px, h] of [[x - 50, 86], [x + 6, 64], [x + 56, 96]]) { s += P(`M${px - 3} ${B}Q${px + 6} ${(B + h) / 2} ${px} ${h}L${px + 4} ${h}Q${px + 11} ${(B + h) / 2} ${px + 3} ${B}Z`);
+        for (const [dx, dy] of [[-30, 14], [30, 12], [-22, -8], [24, -10]]) s += P(`M${px + 2} ${h}Q${px + 2 + dx / 2} ${h + dy - 12} ${px + 2 + dx} ${h + dy}Q${px + 2 + dx / 2} ${h + dy - 4} ${px + 2} ${h + 3}Z`); } return s; }
+      case 'lighthouse': return P(`M${x - 14} 150L${x - 9} 56H${x + 9}L${x + 14} 150Z`) + R(x - 12, 44, 24, 14, light) + P(`M${x - 14} 46L${x} 30L${x + 14} 46Z`) +
+        R(x - 11, 80, 22, 10, light) + R(x - 12, 112, 24, 10, light) + P(`M${x - 40} 150H${x + 40}L${x + 30} 140H${x - 30}Z`);
+      case 'windmill': return P(`M${x - 22} ${B}L${x - 14} 84H${x + 14}L${x + 22} ${B}Z`) + P(`M${x - 16} 86L${x} 66L${x + 16} 86Z`) +
+        `<g transform="rotate(20 ${x} 84)" fill="${ink}"><rect x="${x - 3}" y="22" width="6" height="124"/><rect x="${x - 62}" y="81" width="124" height="6"/></g>`;
+      case 'bridge': return R(x - 120, 130, 240, 7) + R(x - 72, 50, 10, 118) + R(x + 62, 50, 10, 118) +
+        `<path d="M${x - 120} 128Q${x - 96} 120 ${x - 67} 54Q${x} 132 ${x + 67} 54Q${x + 96} 120 ${x + 120} 128" fill="none" stroke="${ink}" stroke-width="3"/>`;
+      case 'wheel': { let s = `<circle cx="${x}" cy="94" r="56" fill="none" stroke="${ink}" stroke-width="5"/>`; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; s += `<line x1="${x}" y1="94" x2="${(x + 56 * Math.cos(a)).toFixed(1)}" y2="${(94 + 56 * Math.sin(a)).toFixed(1)}" stroke="${ink}" stroke-width="2"/><circle cx="${(x + 56 * Math.cos(a)).toFixed(1)}" cy="${(94 + 56 * Math.sin(a)).toFixed(1)}" r="6" fill="${ink}"/>`; }
+        return s + P(`M${x - 30} ${B}L${x} 94L${x + 30} ${B}Z`); }
+      default: return P(`M${x - 40} ${B}V100L${x - 10} 74H${x + 10}L${x + 40} 100V${B}Z`) + R(x - 30, 70, 10, 30) + R(x + 20, 70, 10, 30); // castle
+    }
+  }
+  function skylineSVG(c, cls) {
+    const d = CH(c), base = d.name.replace(/ [IVX]+$/, ''), hue = d.hue, rng = T.mulberry32(T.hashStr('sky:' + d.name));
+    const type = LANDMARK[base] || LM_ALL[T.hashStr(base) % LM_ALL.length], u = 'sk' + (++skyUid);
+    const skyT = mixC(hue, '#ffffff', .5), skyB = mixC(hue, '#ffffff', .86), far = mixC(hue, '#ffffff', .3), ink = mixC(hue, '#0b1a1e', .38), near = mixC(hue, '#0b1a1e', .55), lite = mixC(hue, '#ffffff', .18);
+    const lx = 150 + Math.round(rng() * 30), water = WATER[type], nature = type === 'mountain' || type === 'iceberg' || type === 'mesa' || type === 'peak';
+    let s = '<svg class="' + (cls || 'sky') + '" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="' + u + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + skyT + '"/><stop offset="1" stop-color="' + skyB + '"/></linearGradient></defs>' +
+      '<rect width="320" height="200" fill="url(#' + u + ')"/>';
+    const sx = 40 + rng() * 240; s += '<circle cx="' + sx.toFixed(0) + '" cy="' + (38 + rng() * 22).toFixed(0) + '" r="20" fill="#fff" opacity=".75"/>';
+    for (let k = 0; k < 2; k++) { const cx = 30 + rng() * 260, cy = 30 + rng() * 40; s += '<g fill="#fff" opacity=".6"><ellipse cx="' + cx.toFixed(0) + '" cy="' + cy.toFixed(0) + '" rx="22" ry="7"/><ellipse cx="' + (cx + 12).toFixed(0) + '" cy="' + (cy - 5).toFixed(0) + '" rx="13" ry="7"/></g>'; }
+    if (!nature) for (let x = -6; x < 326;) { const w = 14 + rng() * 22, h = 34 + rng() * 52; if (Math.abs(x + w / 2 - lx) > 30) s += '<rect x="' + x.toFixed(0) + '" y="' + (168 - h).toFixed(0) + '" width="' + w.toFixed(0) + '" height="' + h.toFixed(0) + '" fill="' + far + '" opacity=".75"/>'; x += w + 2; }
+    else s += '<path d="M0 168L50 120L95 150L150 112L210 150L260 118L320 160V200H0Z" fill="' + far + '" opacity=".6"/>';
+    s += landmark(type, lx, ink, lite);
+    if (!nature && !water) for (let x = -4; x < 330;) { const w = 18 + rng() * 26, h = 14 + rng() * 34; if (Math.abs(x + w / 2 - lx) > 46) { s += '<rect x="' + x.toFixed(0) + '" y="' + (176 - h).toFixed(0) + '" width="' + w.toFixed(0) + '" height="' + (h + 30).toFixed(0) + '" fill="' + near + '"/>';
+      for (let wy = 182 - h; wy < 170; wy += 9) s += '<rect x="' + (x + 4).toFixed(0) + '" y="' + wy.toFixed(0) + '" width="' + Math.max(3, w - 8).toFixed(0) + '" height="2.5" fill="' + skyB + '" opacity=".35"/>'; } x += w + 3; }
+    s += water ? '<rect y="166" width="320" height="34" fill="' + mixC(hue, '#0b4a66', .5) + '"/><path d="M0 176q10-4 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>'
+      : '<rect y="168" width="320" height="32" fill="' + near + '"/>';
+    return s + '</svg>';
+  }
+
+  // ---------- dashboard ----------
+  let homeTour = null;   // which tour tab is open (0, 1, 2); defaults to the one you're on
+  const TABS = [['home', 'Play', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
+    ['daily', 'Daily', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+    ['pass', 'Passport', '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="11" r="3.5"/><path d="M9 17h6"/>'],
+    ['me', 'Me', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>']];
+  function tabbar(active) {
+    return '<nav class="tabbar" aria-label="Main">' + TABS.map(([id, label, icon]) => '<button class="tb' + (id === active ? ' on' : '') + '" data-tab="' + id + '"' + (id === active ? ' aria-current="page"' : '') + '>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg><span>' + label + '</span></button>').join('') + '</nav>';
+  }
+  function bindTabs() {
+    app.querySelectorAll('.tb').forEach(b => b.onclick = () => { buzz(8); ({ home, daily: () => daily(0), pass: passport, me })[b.dataset.tab](); });
+  }
+  function tourList(t) {
+    if (t === 0) return [...Array(T.TOUR1).keys()];
+    if (t === 1) return [...Array(FIXED - T.TOUR1).keys()].map(k => k + T.TOUR1);
+    let c = FIXED; while (bossDone(c)) c++;
+    const out = []; for (let k = Math.max(FIXED, c - 7); k <= c + 2; k++) out.push(k); return out;
+  }
+  function cityCard(c, nc) {
+    const d = CH(c), open = lvUnlocked(c, 0), done = bossDone(c);
+    let nl = -1; for (let l = 0; l < NLV; l++) if (!S.stars[c + '-' + l]) { nl = l; break; }
+    const dots = Array.from({ length: NLV }, (_, l) => { const st = S.stars[c + '-' + l] || 0, cfg = T.levelConfig(c, l);
+      return '<i class="' + (st ? 'on' : '') + (l === NLV - 1 ? ' boss' : '') + (cfg.hard ? ' hard' : '') + (open && l === nl ? ' cur' : '') + '"></i>'; }).join('');
+    const label = d.tour === 3 ? 'Expedition ' + d.exp : 'Stop ' + (c % T.TOUR1 + 1) + ' of ' + T.TOUR1;
+    let btn;
+    if (!open) btn = '<button class="btn pcb" disabled>🔒 Finish ' + esc(CH(c - 1).name) + '</button>';
+    else if (nl < 0) btn = '<button class="btn alt pcb" data-open="' + c + '">Replay levels</button>';
+    else { const cfg = T.levelConfig(c, nl); btn = '<button class="btn pcb"' + (c === nc ? ' id="go"' : '') + ' data-c="' + c + '" data-l="' + nl + '">' + (cfg.hard ? '🔥 ' : nl === NLV - 1 ? '👑 ' : '▶ ') + 'Play ' + esc(d.name) + ' ' + (nl + 1) + '</button>'; }
+    return '<article class="pc' + (open ? '' : ' locked') + (done ? ' done' : '') + '" data-ch="' + c + '" style="--h:' + d.hue + '">' +
+      '<button class="pcart" data-open="' + c + '" aria-label="' + esc(d.name) + ' levels">' + skylineSVG(c) + (done ? stampSVG(c, 'pcstamp') : '') + (open ? '' : '<span class="pclock">🔒</span>') + '</button>' +
+      '<div class="pcbody"><small>' + label + ' · ' + esc(d.country) + '</small><h2>' + esc(d.name) + '</h2>' +
+      '<div class="pcdots" aria-label="' + chStars(c) + ' of ' + NLV * 3 + ' stars">' + dots + '</div><span class="pcstars">★ ' + chStars(c) + '/' + NLV * 3 + (done ? ' · Stamped ✓' : '') + '</span>' + btn + '</div></article>';
+  }
   function home() {
     stopGame();
     const saved = applyFreezes();
     if (saved) setTimeout(() => toast('Streak saved! ' + saved + ' freeze' + (saved > 1 ? 's' : '') + ' used'), 300);
-    const [nc, nl] = nextLevel(), C = CH(nc), td = today();
-    const T1 = T.TOUR1, inT2 = nc >= T1, stopN = inT2 ? nc - T1 + 1 : nc + 1;
-    const tourName = C.tour === 3 ? 'Expedition ' + C.exp : (inT2 ? 'World Tour II' : 'World tour') + ' · stop ' + stopN + ' of ' + T1;
-    const stampsAll = T.CHAPTERS.map((c, i) => {
-      const open = lvUnlocked(i, 0);
-      return '<button class="stamp' + (open ? '' : ' locked') + '" style="--h:' + c.hue + '" data-ch="' + i + '"' + (open ? '' : ' disabled') + '>' +
-        '<small>Stop ' + (i % T1 + 1) + ' · ' + c.country + '</small><h3>' + c.name + '</h3>' +
-        '<span class="st">' + (open ? '★ ' + chStars(i) + '/' + NLV * 3 : 'Locked') + '</span></button>';
-    });
-    const t1Done = S.stars[(T1 - 1) + '-' + (NLV - 1)], EV = curEvent(), AW = awardList();
-    app.innerHTML =
-      '<div class="top"><h1>Tenfold</h1><span class="chip">★ ' + totalStars() + '</span>' +
-      '<button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></div>' +
-      resumeCard() +
-      '<section class="hero">' + GLOBE + '<small>' + tourName + (T.levelConfig(nc, nl).hard ? ' · <b class="hardtag">🔥 Hard level</b>' : '') + '</small><h2>' + C.name + ' ' + (nl + 1) + '</h2>' +
-      '<p>' + C.intro + '</p><button class="btn" id="go">Play next level</button></section>' +
-      '<div class="cards"><button class="card" id="daily"><small>' + (S.daily[td] ? 'Done today ✓' : 'Today’s puzzle') + '</small><h3>Daily challenge</h3><small>🔥 ' + streak() + ' day streak' + ' · 💡 ' + dailyHintsLeft() + ' hints today' + '</small></button>' +
-      '<button class="card" id="endless"><small>Best ' + S.best + '</small><h3>Endless</h3><small>How long can you last?</small></button>' +
-      '<button class="card" id="pass"><small>' + passportCount() + ' stamps</small><h3>Passport</h3><small>Every city you’ve finished</small></button>' +
-      '<button class="card" id="lbd"><small>This week: ' + lbPoints().wp + ' pts</small><h3>Leaderboard</h3><small>Weekly and monthly</small></button>' +
-      '<button class="card evcard" id="evt" style="--h:' + EV.hue + '"><small>⏳ ' + evLeft() + ' left</small><h3><em class="si">' + EV.icon + '</em>' + EV.name + '</h3><small>' + S.ev.n + ' collected' + (EV_GOALS[S.ev.got] ? ' · next reward at ' + EV_GOALS[S.ev.got].n : ' · complete 🏆') + '</small></button>' +
-      '<button class="card" id="awd"><small>🏅 ' + AW.filter(a => a.done).length + ' of ' + AW.length + '</small><h3>Awards</h3><small>Badges and milestones</small></button></div>' +
-      '<h2 class="sec">World tour</h2><div class="stamps">' + stampsAll.slice(0, T1).join('') + '</div>' +
-      '<h2 class="sec">World Tour II · Maths masters</h2>' +
-      (t1Done ? '' : '<p class="intro" style="--h:var(--teal)">Finish Antarctica to unlock 15 new cities where every level has its own maths rule.</p>') +
-      '<div class="stamps">' + stampsAll.slice(T1).join('') + '</div>' +
-      '<h2 class="sec">Expeditions · the endless tour</h2>' +
-      (bossDone(FIXED - 1) ? expeditionStamps() : '<p class="intro" style="--h:var(--coral)">Finish Ushuaia to start the endless tour: a new city every 10 levels, forever, each one a stamp for your passport.</p>');
-    $('#go').onclick = () => openLevel(T.levelConfig(nc, nl));
+    const [nc] = nextLevel(), td = today(), EV = curEvent(), sv = latestSave();
+    const curTour = nc >= FIXED ? 2 : nc >= T.TOUR1 ? 1 : 0;
+    if (homeTour === null) homeTour = curTour;
+    const list = tourList(homeTour), tourOpen = [true, !!bossDone(T.TOUR1 - 1), !!bossDone(FIXED - 1)][homeTour];
+    const nx = EV_GOALS[S.ev.got], evPct = nx ? Math.round(100 * S.ev.n / nx.n) : 100;
+    const quick = (sv ? '<button class="qt qres" id="resume"><small>▶ Continue · ' + ago(sv.at) + '</small><b>' + esc(sv.cfg.title) + '</b><small>Score ' + sv.st.score + '</small></button>' : '') +
+      '<button class="qt qev" id="evt" style="--h:' + EV.hue + '"><span class="qi">' + EV.icon + '</span><small>⏳ ' + evLeft() + '</small><b>' + EV.name + '</b><span class="qbar"><i style="width:' + evPct + '%"></i></span></button>' +
+      '<button class="qt" id="daily"><span class="qi">📅</span><small>' + (S.daily[td] ? 'Done today ✓' : 'New puzzle') + '</small><b>Daily puzzle</b><small>🔥 ' + streak() + ' day streak</small></button>' +
+      '<button class="qt" id="endless"><span class="qi">♾️</span><small>Best ' + S.best + '</small><b>Endless</b><small>Stages forever</small></button>';
+    const n = list.length, pts = list.map((c, k) => [16 + (n > 1 ? k * (288 / (n - 1)) : 144), 24 + Math.sin(k * 0.9) * 10]);
+    const route = '<svg class="route" viewBox="0 0 320 48" aria-hidden="true"><path d="M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + '" fill="none" stroke="var(--mut)" stroke-opacity=".5" stroke-width="2" stroke-dasharray="4 5"/>' +
+      pts.map(([x, y], k) => { const c = list[k]; return '<circle class="rdot' + (bossDone(c) ? ' done' : '') + (c === nc ? ' cur' : '') + '" data-k="' + k + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (c === nc ? 7 : 5) + '"/>'; }).join('') +
+      (list.includes(nc) ? '<text class="rplane" x="' + pts[list.indexOf(nc)][0].toFixed(1) + '" y="' + (pts[list.indexOf(nc)][1] - 11).toFixed(1) + '" text-anchor="middle">✈️</text>' : '') + '</svg>';
+    app.innerHTML = '<div class="dash">' +
+      '<header class="dtop"><span class="chip" title="Stars">⭐ ' + totalStars() + '</span><span class="chip" title="Day streak">🔥 ' + streak() + '</span><span class="chip" title="Hints today">💡 ' + dailyHintsLeft() + '</span>' +
+      '<span class="sp"></span><button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></header>' +
+      '<div class="quick">' + quick + '</div>' +
+      '<div class="ttabs" role="tablist">' + ['World Tour', 'Tour II', 'Expeditions'].map((t, k) => '<button role="tab" class="tt' + (k === homeTour ? ' on' : '') + '" data-t="' + k + '" aria-selected="' + (k === homeTour) + '">' + t + '</button>').join('') + '</div>' +
+      (tourOpen ? '' : '<p class="tnote">' + (homeTour === 1 ? 'Finish Antarctica to unlock 15 cities where every level has its own maths rule.' : 'Finish Ushuaia to start the endless tour: a new city every 10 levels, forever.') + '</p>') +
+      '<div class="car" id="car">' + list.map(c => cityCard(c, nc)).join('') + '</div>' + route + '</div>' + tabbar('home');
+    bindTabs();
+    const car = $('#car'), cards = [...car.children];
+    const focus = list.includes(nc) ? list.indexOf(nc) : Math.max(0, list.findIndex(c => !bossDone(c)));
+    const centre = (k, smooth) => { const el = cards[k]; if (el) car.scrollTo({ left: el.offsetLeft - (car.clientWidth - el.clientWidth) / 2, behavior: smooth ? 'smooth' : 'auto' }); };
+    centre(focus < 0 ? 0 : focus, false);
+    let curK = -1, raf = 0;
+    const track = () => { raf = 0; const mid = car.scrollLeft + car.clientWidth / 2; let best = 0, bd = 1e9;
+      cards.forEach((el, k) => { const dd = Math.abs(el.offsetLeft + el.clientWidth / 2 - mid); if (dd < bd) { bd = dd; best = k; } });
+      if (best !== curK) { if (curK >= 0) buzz(6); curK = best; cards.forEach((el, k) => el.classList.toggle('act', k === best)); app.querySelectorAll('.rdot').forEach(d => d.classList.toggle('sel', +d.dataset.k === best)); } };
+    car.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(track); }, { passive: true }); track();
+    app.querySelectorAll('.rdot').forEach(d => d.onclick = () => centre(+d.dataset.k, true));
+    app.querySelectorAll('.tt').forEach(b => b.onclick = () => { homeTour = +b.dataset.t; buzz(8); home(); });
+    app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => chapter(+b.dataset.open));
+    app.querySelectorAll('.pcb[data-c]').forEach(b => b.onclick = () => openLevel(T.levelConfig(+b.dataset.c, +b.dataset.l)));
     if ($('#resume')) $('#resume').onclick = () => resumeGame(latestSave());
     $('#daily').onclick = () => daily(0);
     $('#endless').onclick = () => openLevel(T.endlessConfig((Math.random() * 1e9) | 0));
+    $('#evt').onclick = () => eventsPage();
     $('#help').onclick = () => help(); $('#set').onclick = settings;
-    $('#pass').onclick = passport; $('#lbd').onclick = () => leaderboard('wk');
-    $('#evt').onclick = () => eventsPage(); $('#awd').onclick = () => awardsPage();
-    app.querySelectorAll('.stamp').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
     if (!S.seen.rules) { S.seen.rules = 1; save(); help(); }
     checkAwards(400);
+  }
+
+  // ---------- Me ----------
+  function me() {
+    stopGame();
+    const L = awardList(), p = lbPoints(), e = curEvent();
+    const stat = (v, l) => '<div class="mst"><b>' + v + '</b><small>' + l + '</small></div>';
+    app.innerHTML = '<div class="top"><h1>Me</h1></div>' +
+      '<div class="mestats">' + stat('⭐ ' + totalStars(), 'Stars') + stat('🛂 ' + passportCount(), 'Stamps') + stat('🔥 ' + streak(), 'Day streak') +
+      stat('🏅 ' + L.filter(a => a.done).length + '/' + L.length, 'Awards') + stat('♾️ ' + S.best, 'Endless best') + stat('🏆 ' + p.wp, 'Points this week') + '</div>' +
+      '<div class="setlist">' +
+      '<button class="set" id="evt"><em class="si">' + e.icon + '</em>Weekly event <span>' + e.name + ' ›</span></button>' +
+      '<button class="set" id="awd"><em class="si">🏅</em>Awards <span>›</span></button>' +
+      '<button class="set" id="lbd"><em class="si">🏆</em>Leaderboard <span>›</span></button>' +
+      '<button class="set" id="hlp"><em class="si">❓</em>How to play <span>›</span></button>' +
+      '<button class="set" id="set"><em class="si">⚙</em>Settings <span>›</span></button></div>' + tabbar('me');
+    bindTabs();
+    $('#evt').onclick = () => eventsPage(me); $('#awd').onclick = () => awardsPage(me); $('#lbd').onclick = () => leaderboard('wk');
+    $('#hlp').onclick = () => help(); $('#set').onclick = () => settings(me);
   }
 
   function chapter(c) {
@@ -304,8 +434,8 @@
       '<div class="trophies">' + tiers.map(t => '<span class="trophy' + (done >= t[1] ? ' won' : '') + '">' + t[0] + ' · ' + t[1] + ' days</span>').join('') + '</div>' +
       '<div class="pad"><button class="btn wide" id="play">' + (S.daily[td] ? 'Replay today' : 'Play today') + '</button>' +
       '<p style="color:var(--mut);text-align:center">Puzzles get tougher from Monday to Sunday. Catch up on missed days for trophies (streaks only count puzzles finished on the day).</p></div>' +
-      streakRewards();
-    $('#back').onclick = home;
+      streakRewards() + tabbar('daily');
+    bindTabs(); $('#back').onclick = home;
     $('#prev').onclick = () => daily(off - 1); $('#next').onclick = () => daily(off + 1);
     $('#play').onclick = () => openLevel(T.dailyConfig(td));
     app.querySelectorAll('.day:not([disabled])').forEach(b => b.onclick = () => openLevel(T.dailyConfig(b.dataset.d)));
@@ -813,8 +943,8 @@
     for (let c = 0; c < FIXED || bossDone(c); c++) if (bossDone(c)) got.push('<button class="pslot" data-ch="' + c + '" aria-label="' + esc(CH(c).name) + '">' + stampSVG(c) + '</button>');
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Passport</h1><span class="chip">' + got.length + (got.length === 1 ? ' stamp' : ' stamps') + '</span></div>' +
       (got.length ? '<div class="pbook">' + got.join('') + '</div>'
-        : '<p class="intro" style="--h:var(--coral)">No stamps yet. Beat a city’s boss level (level 10) to stamp your passport.</p>');
-    $('#back').onclick = home;
+        : '<p class="intro" style="--h:var(--coral)">No stamps yet. Beat a city’s boss level (level 10) to stamp your passport.</p>') + tabbar('pass');
+    bindTabs(); $('#back').onclick = home;
     app.querySelectorAll('.pslot').forEach(b => b.onclick = () => chapter(+b.dataset.ch));
   }
 
@@ -1134,7 +1264,7 @@
       '<div class="tabs"><button class="tab' + (tab === 'wk' ? ' on' : '') + '" id="tw">This week</button><button class="tab' + (tab === 'mo' ? ' on' : '') + '" id="tm">This month</button></div>' +
       '<p class="lbsub">' + period + ' · you: <b>' + mine + ' pts</b></p><ol class="lb" id="lb"><li class="lbmsg">Loading…</li></ol>' +
       '<p class="lbsub">Points come from new wins (the level’s score), better stars (half), daily puzzles and a quarter of each Endless score. Resets every Monday and every 1st.</p>';
-    $('#back').onclick = home; $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo');
+    $('#back').onclick = me; $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo');
     const box = $('#lb');
     if (!DB) { box.innerHTML = '<li class="lbmsg">' + (NATIVE ? 'Online leaderboards are coming soon. Your points are being counted.' : 'The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.') + '</li>'; return; }
     const key = tab === 'wk' ? 'wk' : 'mo', pts = tab === 'wk' ? 'wp' : 'mp', want = tab === 'wk' ? p.wk : p.mo;

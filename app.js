@@ -175,6 +175,7 @@
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
     '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway. You only get a few.</li>' +
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
+    '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
     '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
     '<li><b>Level goals:</b> score points, collect gems, clear rows, or <b>clear the board</b> (remove every number). Boss levels mix gems and points.</li>' +
@@ -323,7 +324,7 @@
     S.saves[G.cfg.id] = {
       cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
       st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs },
-      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills
+      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills, dc: G.dc || 0
     };
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
@@ -404,7 +405,7 @@
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
-      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0;
+      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0; G.dc = resume.dc || 0;
     } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -567,7 +568,14 @@
     const b = G.b, now = Date.now();
     G.combo = now - G.lastT < 2500 ? G.combo + 1 : 1; G.lastT = now;
     const tok = [i, j].filter(k => b.cells[k].t && !b.cells[k].c);
-    const res = b.match(i, j), pts = Math.round(res.pts * mult() * stageMult());
+    const liveVals = () => new Set(b.cells.filter(x => !x.c).map(x => x.v)), before = liveVals();
+    const res = b.match(i, j);
+    // Number fully cleared: each one in a game is worth 25 more than the last (25, 50, 75…), with no cap.
+    const now2 = liveVals(), gone = [...before].filter(v => !now2.has(v)).sort();
+    let dBonus = 0;
+    for (const v of gone) { G.dc = (G.dc || 0) + 1; dBonus += 25 * G.dc; }
+    dBonus = Math.round(dBonus * stageMult());
+    const pts = Math.round(res.pts * mult() * stageMult()) + dBonus;
     b.score += pts; G.sel = null;
     while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
     linkSound(res.gap > 0, G.combo); if (res.gems) setTimeout(() => beep(1320, .15), 160);
@@ -577,7 +585,8 @@
     drawLink(i, j);
     hud(res.gems ? 'gems' : null);
     if (tok.length) collectTokens(tok);
-    if (pts >= 10) toast('+' + pts + (res.fullRows.length ? ' · row cleared!' : ''));
+    if (dBonus) toast('All ' + gone.join(' & ') + 's cleared! +' + dBonus);
+    else if (pts >= 10) toast('+' + pts + (res.fullRows.length ? ' · row cleared!' : ''));
     const after = () => {
       if (!G) return;
       if (res.fullRows.length) { b.collapse(res.fullRows); drawBoard(); hud('rows'); }

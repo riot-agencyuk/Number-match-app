@@ -78,7 +78,7 @@
   }
   // Called when today's daily is finished on the day. Returns what was earned.
   function claimStreakRewards() {
-    const { n, start } = streakInfo(), got = { today: 1, daily: 0, adds: 0, freeze: 0, badges: [] };
+    const { n, start } = streakInfo(), got = { today: 0, daily: 0, adds: 0, freeze: 0, badges: [] };
     for (const m of MILESTONES) {
       const key = m.d + '@' + start;
       if (n >= m.d && !S.claimed[key]) {
@@ -116,7 +116,7 @@
   }
   function streakRewards() {
     const n = streak();
-    return '<p class="lbsub" style="text-align:center">You get ' + dailyAllowance() + ' free hint' + (dailyAllowance() > 1 ? 's' : '') + ' a day (they don’t carry over), +1 for finishing the daily puzzle. Win more by finishing cities (+3), beating hard levels (+1) and weekly event rewards; those keep. Out of hints? Watch a short ad. Bonus rows work once a level’s own run out. A freeze saves your streak if you miss a day.</p>' +
+    return '<p class="lbsub" style="text-align:center">You get ' + dailyAllowance() + ' free hint' + (dailyAllowance() > 1 ? 's' : '') + ' a day (they don’t carry over). Win more by finishing cities (+3), beating hard levels (+1) and weekly event rewards; those keep. Out of hints? Watch a short ad. Bonus rows work once a level’s own run out. A freeze saves your streak if you miss a day.</p>' +
       '<h2 class="sec">Streak rewards</h2><ol class="miles">' + MILESTONES.map(m => {
         const got = !!S.badges[m.badge], cur = n >= m.d;
         return '<li class="' + (cur ? 'on' : got ? 'got' : '') + '"><span class="md">' + m.d + '</span><span class="mt"><b>' + m.badge + '</b><small>' + rewardText(m) + '</small></span><span class="ms">' + (cur ? '✓' : got ? '★' : '') + '</span></li>';

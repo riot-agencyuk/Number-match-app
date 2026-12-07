@@ -422,7 +422,7 @@
       $('#stay').onclick = closeModal; $('#leave').onclick = () => { saveGame(); back(); };
     };
     if (cfg.timer) G.tick = setInterval(() => {
-      if (!G || G.over || document.hidden || $('#modal') || $('#pop')) return;
+      if (!G || G.over || document.hidden || $('#modal') || $('#pop') || $('#adv')) return;
       G.time--; hud();
       if (G.time % 5 === 0) saveGame();
       if (G.time <= 10 && G.time > 0) beep(880, .05, 'square', .03);
@@ -459,9 +459,10 @@
     const cb = $('#combo'), ct = G.combo > 1 ? '×' + mult().toFixed(2).replace(/\.?0+$/, '') : '';
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
     const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
-    $('#hn').textContent = G.hints + dh; $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
+    const noH = !G.hints && !dh, canAd = noH && adsLeft() > 0;
+    $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
-    $('#hint').disabled = (!G.hints && !dh) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
+    $('#hint').disabled = (noH && !canAd) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
 
@@ -576,14 +577,13 @@
     if (left.length) {
       // A pair is still on the board (often far apart, or hidden among padlocks). Offer to show it for free, or add rows anyway.
       beep(160, .12, 'triangle'); buzz(40);
+      const nh = G.hints + dailyHintsLeft();
       modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>A pair is left</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
-        '<div class="stack"><button class="btn" id="show">Show me (free)</button><button class="btn alt" id="anyway">Add rows anyway</button></div>', () => {});
-      $('#show').onclick = () => {
-        closeModal();
-        const [p, q] = left.sort((x, y) => (G.b.cells[y[0]].g + G.b.cells[y[1]].g) - (G.b.cells[x[0]].g + G.b.cells[x[1]].g))[0];
-        G.sel = null; drawBoard({ [p]: 'h', [q]: 'h' });
-        const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      };
+        '<div class="stack">' + (nh ? '<button class="btn" id="show">💡 Use a hint (' + nh + ' left)</button>'
+          : adsLeft() ? '<button class="btn" id="watch">▶ Watch an ad for a hint</button>' : '') +
+        '<button class="btn alt" id="anyway">Add rows anyway</button></div>', () => {});
+      if (nh) $('#show').onclick = () => { closeModal(); hint(); };
+      else if ($('#watch')) $('#watch').onclick = () => { closeModal(); adHint(); };
       $('#anyway').onclick = () => { closeModal(); addRows(true); };
       $('#mx').onclick = closeModal;
       return;
@@ -600,7 +600,7 @@
 
   function hint() {
     if (!G || G.over) return;
-    if (!G.hints && !dailyHintsLeft()) { toast('No hints left. Score ' + (G.nextHint - G.b.score) + ' more points to earn one'); return; }
+    if (!G.hints && !dailyHintsLeft()) return outOfHints();
     const b = G.b, mv = b.findMoves();
     if (!mv.length) { toast('No pairs: add rows'); $('#add').classList.add('pulse'); return; }
     mv.sort((x, y) => (b.cells[y[0]].g + b.cells[y[1]].g) - (b.cells[x[0]].g + b.cells[x[1]].g));
@@ -925,7 +925,7 @@
   async function buyNoAds(redraw) {
     if (S.noAds) return shopInfo('Ads removed', 'Thanks for supporting Tenfold! Ads are switched off on this device.');
     const st = store();
-    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. There are no ads while testing.' : 'There are no ads in this version. In the iPhone and Android apps, a one-off purchase will remove ads for good.');
+    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. Ads only play when you choose to watch one for a hint.' : 'Ads only play when you choose to watch one for a hint. In the iPhone and Android apps, a one-off purchase will give you those rewards without watching ads.');
     try {
       const P = await st, off = await P.getOfferings(), pk = off.current && off.current.availablePackages[0];
       if (!pk) return shopInfo('Remove ads', 'The shop is unavailable right now. Please try again later.');
@@ -943,17 +943,82 @@
     } catch (e) { toast('Couldn’t reach the store. Try again later'); }
   }
 
+  // ---------- rewarded ads ----------
+  // Ads only play when the player chooses to watch one for a hint. In the phone apps they come from
+  // Google AdMob (the ids below are Google's public TEST units: swap in your own before release).
+  // In a browser a short sample ad stands in. Players who bought Remove ads get the reward without the ad.
+  const AD_LIMIT = 5;   // ad rewards per day
+  const AD_UNIT = { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' };
+  let adReady = null;
+  function adsLeft() { const d = today(); if (!S.adDay || S.adDay.d !== d) S.adDay = { d, n: 0 }; return Math.max(0, AD_LIMIT - S.adDay.n); }
+  function watchAd(onReward) {
+    if (adsLeft() <= 0) return toast('No more ad rewards today. Come back tomorrow!');
+    const done = () => { S.adDay.n++; save(); onReward(); };
+    if (S.noAds) { toast('Ad-free reward. Thanks for supporting Tenfold!'); return done(); }
+    const A = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+    if (A) return nativeAd(A, done);
+    sampleAd(done);
+  }
+  async function nativeAd(A, done) {
+    const veil = document.createElement('div'); veil.className = 'adv'; veil.id = 'adv'; veil.innerHTML = '<div class="advin"><b>Loading ad…</b></div>';
+    document.body.appendChild(veil);
+    let got = false, h = null;
+    try {
+      adReady = adReady || A.initialize({ initializeForTesting: true });
+      await adReady;
+      h = await A.addListener('onRewardedVideoAdReward', () => { got = true; });
+      const platform = window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
+      await A.prepareRewardVideoAd({ adId: AD_UNIT[platform], isTesting: true, npa: !S.adsPersonal });
+      const r = await A.showRewardVideoAd();
+      if (r && r.amount) got = true;
+    } catch (e) { toast('Couldn’t load an ad right now. Try again later'); }
+    if (h && h.remove) h.remove();
+    veil.remove();
+    if (got) done();
+  }
+  // Browser stand-in for a rewarded video: 5 seconds, skippable without the reward.
+  function sampleAd(done) {
+    const el = document.createElement('div'); el.className = 'adv'; el.id = 'adv';
+    el.innerHTML = '<div class="advin"><button class="mclose" id="advx" aria-label="Close ad">✕</button><small>Sample ad</small>' +
+      '<div class="advart">' + GLOBE + '<b>Your ad here</b><span>In the phone apps a short video ad plays here.</span></div>' +
+      '<div class="advbar"><i id="advp"></i></div><p id="advt">Reward in 5s</p><button class="btn" id="advok" disabled>Collect hint</button></div>';
+    document.body.appendChild(el);
+    let t = 5;
+    const iv = setInterval(() => {
+      t--; $('#advp').style.width = (100 * (5 - t) / 5) + '%';
+      if (t > 0) $('#advt').textContent = 'Reward in ' + t + 's';
+      else { clearInterval(iv); $('#advt').textContent = 'Thanks for watching!'; const b = $('#advok'); b.disabled = false; b.focus(); }
+    }, 1000);
+    const close = ok => { clearInterval(iv); el.remove(); if (ok) done(); else toast('Ad closed early: no reward'); };
+    $('#advx').onclick = () => close(false);
+    $('#advok').onclick = () => close(true);
+  }
+  // One extra hint for the current game, used straight away.
+  function adHint() {
+    watchAd(() => { if (!G || G.over) return; G.hints++; hud(); toast('💡 +1 hint'); beep(1100, .12); setTimeout(hint, 250); });
+  }
+  function outOfHints() {
+    const n = adsLeft();
+    modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>Out of hints</h2><p>Score ' + (G.nextHint - G.b.score) + ' more points to earn one' +
+      (n ? ', or watch a short ad for a hint now.' : '. You’ve used today’s ad hints.') + '</p>' +
+      '<div class="stack">' + (n ? '<button class="btn" id="ad">▶ Watch an ad for a hint</button><small class="adleft">' + n + ' ad hint' + (n === 1 ? '' : 's') + ' left today</small>' : '') +
+      '<button class="btn alt" id="ok">Keep playing</button></div>', () => {});
+    $('#mx').onclick = closeModal; $('#ok').onclick = closeModal;
+    if (n) $('#ad').onclick = () => { closeModal(); adHint(); };
+  }
+
   // ---------- privacy ----------
   function privacyPage(back) {
     stopGame();
     const draw = () => {
       app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Privacy</h1></div>' +
-        '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account, no tracking and no analytics. ' +
+        '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account and no analytics. ' +
+        'Ads only play when you choose to watch one for a hint; in the phone apps they come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
         'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name.</p></div>' +
         '<h2 class="sec">Your choices</h2><div class="setlist">' +
         '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
         '<button class="set" id="pad">Personalised ads <span>' + (S.adsPersonal ? 'On' : 'Off') + '</span></button>' +
-        '<p class="pnote">Ads aren’t in the game yet. When they are, Off means you only see ads that aren’t based on your activity.</p></div>' +
+        '<p class="pnote">Ads only play when you choose to watch one for a reward. Off means you only see ads that aren’t based on your activity.</p></div>' +
         '<h2 class="sec">Your rights</h2><div class="setlist">' +
         '<button class="set" id="pol">Read the privacy policy <span>›</span></button>' +
         '<button class="set" id="exp">Download my data <span>›</span></button>' +

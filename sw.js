@@ -1,5 +1,5 @@
 // Offline cache so the game works without a connection once installed.
-const CACHE = 'tenfold-v22';
+const CACHE = 'tenfold-v23';
 const FILES = ['./', 'index.html', 'core.js', 'tutorial.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

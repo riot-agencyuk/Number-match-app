@@ -29,7 +29,7 @@
   function normalize() {
     if (!S.ontime) S.ontime = Object.assign({}, S.daily);
     S.frozen = S.frozen || {}; S.claimed = S.claimed || {}; S.badges = S.badges || {};
-    S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.freezes = S.freezes || 0;
+    S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.bank.h = S.bank.h || 0; S.freezes = S.freezes || 0;
     S.hday = S.hday || { d: '', used: 0, extra: 0 };
   }
   normalize();
@@ -54,7 +54,7 @@
     { d: 365, daily: 1, adds: 25, freeze: 5, badge: 'Year of numbers' }
   ];
   const MAX_FREEZES = 5;
-  const rewardText = r => [r.daily && '+' + r.daily + ' daily hint' + (r.daily > 1 ? 's' : ''), r.today && '+' + r.today + ' hints today', r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
+  const rewardText = r => [r.daily && '+' + r.daily + ' daily hint' + (r.daily > 1 ? 's' : ''), r.today && '+' + r.today + ' hint' + (r.today > 1 ? 's' : '') + ' today', r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
     r.freeze && r.freeze + ' streak freeze' + (r.freeze > 1 ? 's' : '')].filter(Boolean).join(', ');
   // Missed days: spend freezes to keep the streak alive (only if every missed day can be covered).
   function applyFreezes() {
@@ -69,7 +69,7 @@
   }
   // Called when today's daily is finished on the day. Returns what was earned.
   function claimStreakRewards() {
-    const { n, start } = streakInfo(), got = { today: 2, daily: 0, adds: 0, freeze: 0, badges: [] };
+    const { n, start } = streakInfo(), got = { today: 1, daily: 0, adds: 0, freeze: 0, badges: [] };
     for (const m of MILESTONES) {
       const key = m.d + '@' + start;
       if (n >= m.d && !S.claimed[key]) {
@@ -86,12 +86,14 @@
     return { n, got };
   }
   // ---------- hints ----------
-  // Daily hints: a fresh allowance each day (3, plus 1 per streak milestone reached). Unused ones expire at midnight.
-  // Game hints: earned by scoring in the current game, lost when it ends.
-  const HINT_EVERY = 75;
+  // Daily hints: a small fresh allowance each day (1, plus 1 per streak milestone reached). Unused ones expire at midnight.
+  // Banked hints: won by finishing cities, beating hard levels and weekly event rewards. They keep.
+  // Game hints: only from watching an ad, used in that game.
   function hintDay() { const td = today(); if (S.hday.d !== td) S.hday = { d: td, used: 0, extra: 0 }; return S.hday; }
-  function dailyAllowance() { const n = streak(); return 3 + MILESTONES.filter(m => m.daily && n >= m.d).reduce((a, m) => a + m.daily, 0); }
-  function dailyHintsLeft() { const h = hintDay(); return Math.max(0, dailyAllowance() + h.extra - h.used); }
+  function dailyAllowance() { const n = streak(); return 1 + MILESTONES.filter(m => m.daily && n >= m.d).reduce((a, m) => a + m.daily, 0); }
+  function todayHintsLeft() { const h = hintDay(); return Math.max(0, dailyAllowance() + h.extra - h.used); }
+  function dailyHintsLeft() { return todayHintsLeft() + (S.bank.h || 0); }
+  function giveHints(n) { S.bank.h = Math.min(99, (S.bank.h || 0) + n); }
   function nextMilestone(n) { return MILESTONES.find(m => m.d > n); }
   function streakPanel() {
     const n = streak(), nx = nextMilestone(n), prev = [...MILESTONES].reverse().find(m => m.d <= n), base = prev ? prev.d : 0;
@@ -101,11 +103,11 @@
       '<div class="sbody"><b>' + (doneToday ? 'Today done ✓ Come back tomorrow!' : n ? 'Play today to keep your streak!' : 'Finish today’s puzzle to start a streak') + '</b>' +
       (nx ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (nx.d - n) + ' more day' + (nx.d - n === 1 ? '' : 's') + ' to <b>' + nx.badge + '</b>: ' + rewardText(nx) + '</small>' : '<small>You’ve reached every milestone. Legend!</small>') +
       '</div></section>' +
-      '<div class="bank"><span class="chip">💡 ' + dailyHintsLeft() + ' hints left today</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
+      '<div class="bank"><span class="chip">💡 ' + dailyHintsLeft() + ' hints</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
   }
   function streakRewards() {
     const n = streak();
-    return '<p class="lbsub" style="text-align:center">You get ' + dailyAllowance() + ' free hints every day (they don’t carry over), +2 more for finishing the daily puzzle. Score ' + HINT_EVERY + ' points in a game to earn a hint for that game. Bonus rows work once a level’s own run out. A freeze saves your streak if you miss a day.</p>' +
+    return '<p class="lbsub" style="text-align:center">You get ' + dailyAllowance() + ' free hint' + (dailyAllowance() > 1 ? 's' : '') + ' a day (they don’t carry over), +1 for finishing the daily puzzle. Win more by finishing cities (+3), beating hard levels (+1) and weekly event rewards; those keep. Out of hints? Watch a short ad. Bonus rows work once a level’s own run out. A freeze saves your streak if you miss a day.</p>' +
       '<h2 class="sec">Streak rewards</h2><ol class="miles">' + MILESTONES.map(m => {
         const got = !!S.badges[m.badge], cur = n >= m.d;
         return '<li class="' + (cur ? 'on' : got ? 'got' : '') + '"><span class="md">' + m.d + '</span><span class="mt"><b>' + m.badge + '</b><small>' + rewardText(m) + '</small></span><span class="ms">' + (cur ? '✓' : got ? '★' : '') + '</span></li>';
@@ -177,7 +179,7 @@
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
     '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
-    '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
+    '<li><b>Hints:</b> you get a free hint every day (more as your streak grows), +3 for every city you finish, +1 for each hard level you beat, and more from weekly events. Out of hints? Watch a short ad for one.</li>' +
     '<li><b>Level goals:</b> score points, collect gems, <b>clear numbers</b> (cross out that many numbers from the strip above the board), or <b>clear the board</b> (remove every number). Boss levels mix gems and points.</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
@@ -347,7 +349,7 @@
       pts.map(([x, y], k) => { const c = list[k]; return '<circle class="rdot' + (bossDone(c) ? ' done' : '') + (c === nc ? ' cur' : '') + '" data-k="' + k + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (c === nc ? 7 : 5) + '"/>'; }).join('') +
       (list.includes(nc) ? '<text class="rplane" x="' + pts[list.indexOf(nc)][0].toFixed(1) + '" y="' + (pts[list.indexOf(nc)][1] - 11).toFixed(1) + '" text-anchor="middle">✈️</text>' : '') + '</svg>';
     app.innerHTML = '<div class="dash">' +
-      '<header class="dtop"><span class="chip" title="Stars">⭐ ' + totalStars() + '</span><span class="chip" title="Day streak">🔥 ' + streak() + '</span><span class="chip" title="Hints today">💡 ' + dailyHintsLeft() + '</span>' +
+      '<header class="dtop"><span class="chip" title="Stars">⭐ ' + totalStars() + '</span><span class="chip" title="Day streak">🔥 ' + streak() + '</span><span class="chip" title="Hints">💡 ' + dailyHintsLeft() + '</span>' +
       '<span class="sp"></span><button class="ib" id="help" aria-label="How to play">?</button><button class="ib" id="set" aria-label="Settings">⚙</button></header>' +
       '<div class="quick">' + quick + '</div>' +
       '<div class="ttabs" role="tablist">' + ['World Tour', 'Tour II', 'Expeditions'].map((t, k) => '<button role="tab" class="tt' + (k === homeTour ? ' on' : '') + '" data-t="' + k + '" aria-selected="' + (k === homeTour) + '">' + t + '</button>').join('') + '</div>' +
@@ -454,7 +456,7 @@
     S.saves[G.cfg.id] = {
       cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
       st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs, numsCleared: b.numsCleared },
-      hints: G.hints, nextHint: G.nextHint, time: G.time, refills: G.refills
+      hints: G.hints, time: G.time, refills: G.refills
     };
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
@@ -529,13 +531,13 @@
       const seed = (Math.random() * 4294967296) >>> 0;
       cfg = Object.assign({}, base, { seed, base }, bonus ? { adds: base.adds + bonus, retryBonus: bonus } : {});
     }
-    G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, nextHint: HINT_EVERY, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
+    G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
     if (resume) {
       const b = G.b;
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
-      G.hints = resume.hints; G.nextHint = resume.nextHint; G.time = resume.time; G.refills = resume.refills || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
+      G.hints = resume.hints; G.time = resume.time; G.refills = resume.refills || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
     } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -545,7 +547,7 @@
       '<div class="goals" id="goals"></div>' +
       '<div class="digits" id="digits" aria-label="Numbers cleared"><small>Numbers cleared</small><span>' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<i data-d="' + d + '">' + d + '</i>').join('') + '</span></div>' +
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
-      '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
+      '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
     $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
     $('#hint').onclick = hint; $('#add').onclick = () => addRows();
@@ -599,7 +601,7 @@
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
     const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
     const noH = !G.hints && !dh, canAd = noH && adsLeft() > 0;
-    $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
+    $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
     $('#hint').disabled = (noH && !canAd) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
@@ -706,7 +708,6 @@
     dBonus = Math.round(dBonus * stageMult());
     const pts = Math.round(res.pts * mult() * stageMult()) + dBonus;
     b.score += pts; G.sel = null;
-    while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
     linkSound(res.gap > 0, G.combo); if (res.gems) setTimeout(() => beep(1320, .15), 160);
     if (res.fullRows.length) setTimeout(() => beep(990, .2, 'triangle'), 120);
     buzz(15);
@@ -789,7 +790,7 @@
     if (!mv.length) { toast('No pairs: add rows'); $('#add').classList.add('pulse'); return; }
     mv.sort((x, y) => (b.cells[y[0]].g + b.cells[y[1]].g) - (b.cells[x[0]].g + b.cells[x[1]].g));
     const [p, q] = mv[0]; G.sel = null;
-    if (G.hints) G.hints--; else { hintDay().used++; save(); }
+    if (G.hints) G.hints--; else { if (todayHintsLeft()) hintDay().used++; else S.bank.h = Math.max(0, S.bank.h - 1); save(); }
     showHint(p, q); hud();
     const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -815,12 +816,12 @@
     else {
       const old = S.stars[cfg.id] || 0;
       if (stars > old) earned = old ? Math.round(b.score / 2) : b.score;   // new clears and better stars score points
-      if (cfg.hard && !old) { earned *= 2; S.bank.adds++; streakMsg = '<div class="reward hardwin">🔥 <b>Hard level beaten!</b><br>Double points and +1 bonus row</div>'; }
+      if (cfg.hard && !old) { earned *= 2; S.bank.adds++; giveHints(1); streakMsg = '<div class="reward hardwin">🔥 <b>Hard level beaten!</b><br>Double points, +1 bonus row and +1 hint</div>'; }
       S.stars[cfg.id] = Math.max(old, stars);
       if (S.fails) delete S.fails[cfg.id];
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
       else {
-        if (!old) { S.stampDates = S.stampDates || {}; S.stampDates[cfg.chapter] = today(); stamped = 1; }
+        if (!old) { S.stampDates = S.stampDates || {}; S.stampDates[cfg.chapter] = today(); stamped = 1; giveHints(3); }
         next = [cfg.chapter + 1, 0];
         title = cfg.chapter === T.TOUR1 - 1 ? 'World tour complete! Tour II unlocked'
           : cfg.chapter === FIXED - 1 ? 'Maths master! The endless tour begins'
@@ -830,7 +831,7 @@
     save(); if (earned) award(earned);
     checkAwards(stamped ? 2200 : 900);
     const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
-      (earned ? '<br>+' + earned + ' leaderboard points' : '') + '</p>';
+      (earned ? '<br>+' + earned + ' leaderboard points' : '') + (stamped ? '<br>💡 +3 hints for finishing the city' : '') + '</p>';
     if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
     setTimeout(() => {
       modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
@@ -960,7 +961,7 @@
     { id: 'shell', icon: '🐚', name: 'Seashell Hunt', item: 'seashell', hue: '#2a9d8f' },
     { id: 'compass', icon: '🧭', name: 'Compass Quest', item: 'compass', hue: '#6a4c93' }
   ];
-  const EV_GOALS = [{ n: 5, adds: 1 }, { n: 15, freeze: 1 }, { n: 30, adds: 2 }, { n: 50, pts: 250 }, { n: 80, adds: 3 }, { n: 120, adds: 2, trophy: 1 }];
+  const EV_GOALS = [{ n: 5, hints: 1 }, { n: 15, freeze: 1 }, { n: 30, adds: 2, hints: 1 }, { n: 50, pts: 250 }, { n: 80, hints: 2 }, { n: 120, adds: 2, hints: 2, trophy: 1 }];
   const EV_RATE = 0.09;   // share of tiles that carry a collectable
   function eventFor(wk) {
     const idx = Math.round((new Date(wk + 'T12:00:00') - new Date('2026-12-07T12:00:00')) / 6048e5);
@@ -972,7 +973,7 @@
     return eventFor(wk);
   }
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : w.endsWith('s') ? 'es' : 's');
-  const evRewardText = k => [k.adds && '+' + plural(k.adds, 'bonus row'), k.freeze && '+1 streak freeze', k.pts && '+' + k.pts + ' leaderboard points', k.trophy && 'event trophy 🏆'].filter(Boolean).join(', ');
+  const evRewardText = k => [k.hints && '+' + plural(k.hints, 'hint'), k.adds && '+' + plural(k.adds, 'bonus row'), k.freeze && '+1 streak freeze', k.pts && '+' + k.pts + ' leaderboard points', k.trophy && 'event trophy 🏆'].filter(Boolean).join(', ');
   function evLeft() {
     const ms = addDays(new Date(S.ev.wk + 'T00:00:00'), 7) - Date.now();
     return ms > 864e5 ? Math.floor(ms / 864e5) + 'd ' + Math.floor(ms % 864e5 / 36e5) + 'h' : Math.max(0, Math.floor(ms / 36e5)) + 'h ' + Math.max(0, Math.floor(ms % 36e5 / 6e4)) + 'm';
@@ -990,6 +991,7 @@
     while ((k = EV_GOALS[S.ev.got]) && S.ev.n >= k.n) {
       S.ev.got++;
       if (k.adds) S.bank.adds += k.adds;
+      if (k.hints) giveHints(k.hints);
       if (k.freeze) S.freezes = Math.min(MAX_FREEZES, S.freezes + k.freeze);
       if (k.pts) award(k.pts);
       if (k.trophy) { S.trophies = S.trophies || {}; S.trophies[S.ev.wk] = e.id; checkAwards(900); }
@@ -1183,8 +1185,7 @@
   }
   function outOfHints() {
     const n = adsLeft();
-    modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>Out of hints</h2><p>Score ' + (G.nextHint - G.b.score) + ' more points to earn one' +
-      (n ? ', or watch a short ad for a hint now.' : '. You’ve used today’s ad hints.') + '</p>' +
+    modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>Out of hints</h2><p>' + (n ? 'Watch a short ad for a hint now. ' : 'You’ve used today’s ad hints. ') + 'Finish cities and beat hard levels to win more.</p>' +
       '<div class="stack">' + (n ? '<button class="btn" id="ad">▶ Watch an ad for a hint</button><small class="adleft">' + n + ' ad hint' + (n === 1 ? '' : 's') + ' left today</small>' : '') +
       '<button class="btn alt" id="ok">Keep playing</button></div>', () => {});
     $('#mx').onclick = closeModal; $('#ok').onclick = closeModal;

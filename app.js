@@ -173,8 +173,9 @@
     '<li>Early levels: the pair must <b>add up to 10</b> (3 and 7). Later cities change the rule: other sums (like 11 or 13), <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
-    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. It only works once you’re stuck, and you only get a few.</li>' +
+    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway. You only get a few.</li>' +
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
+    '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
     '<li><b>Hints:</b> you get free hints every day (they don’t carry over to tomorrow), and earn one for every ' + HINT_EVERY + ' points you score in a game (those are only for that game).</li>' +
     '<li><b>Gems</b> (blue frame) are collected by clearing their tile. <b>Padlocks</b> open when a neighbouring tile is cleared.</li>' +
     '<li>Finish the tour to unlock <b>Tour II</b>, where every level has its own maths rule: sums, differences, times tables, multiples and doubles.</li></ol>' +
@@ -407,7 +408,7 @@
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
     app.innerHTML = '<div class="game">' +
-      '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + (cfg.hard ? ' <em class="hardtag">🔥 Hard</em>' : '') + '</span>' +
+      '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + (cfg.hard ? ' <em class="hardtag">🔥 Hard</em>' : '') + ' <em class="stagetag" id="stg"></em></span>' +
       '<button class="ib info" id="info" aria-label="How to play">i</button><span class="scorew"><span class="chip" id="score">0</span><span class="combo" id="combo" aria-live="polite"></span></span></div>' +
       '<div class="goals" id="goals"></div>' +
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
@@ -456,6 +457,7 @@
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
+    const sg = $('#stg'); if (sg) { sg.textContent = G.refills ? 'Stage ' + (G.refills + 1) : ''; if (bumpKey === 'stage') { sg.classList.remove('bump'); void sg.offsetWidth; sg.classList.add('bump'); } }
     const cb = $('#combo'), ct = G.combo > 1 ? '×' + mult().toFixed(2).replace(/\.?0+$/, '') : '';
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
     const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
@@ -465,6 +467,17 @@
     $('#hint').disabled = (noH && !canAd) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
+  // Stage N (after N-1 board clears): matches score 25% more per stage, up to double.
+  const stageMult = () => Math.min(2, 1 + 0.25 * (G.refills || 0));
+  function stageBanner(cleared, bonus) {
+    const w = $('.game'); if (!w) return;
+    const el = document.createElement('div'); el.className = 'stageb';
+    el.innerHTML = '<small>Board cleared!</small><b>Stage ' + (cleared + 1) + '</b><span>+' + bonus + ' bonus points</span><span>Every match ×' + stageMult().toFixed(2).replace(/\.?0+$/, '') + '</span><span>Fresh rows added</span>' +
+      (G.cfg.endless ? '<span>+1 add</span>' : '');
+    w.appendChild(el);
+    [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, .14, 'triangle', .05), k * 80)); buzz([30, 30, 60]);
+    setTimeout(() => el.remove(), 2200);
+  }
 
   function drawBoard(fx) {
     const b = G.b, EVN = curEvent(); fx = fx || {};
@@ -535,7 +548,7 @@
     const b = G.b, now = Date.now();
     G.combo = now - G.lastT < 2500 ? G.combo + 1 : 1; G.lastT = now;
     const tok = [i, j].filter(k => b.cells[k].t && !b.cells[k].c);
-    const res = b.match(i, j), pts = Math.round(res.pts * mult());
+    const res = b.match(i, j), pts = Math.round(res.pts * mult() * stageMult());
     b.score += pts; G.sel = null;
     while (b.score >= G.nextHint) { G.hints++; G.nextHint += HINT_EVERY; setTimeout(() => { toast('💡 Hint earned!'); beep(1100, .12); }, 200); }
     linkSound(res.gap > 0, G.combo); if (res.gems) setTimeout(() => beep(1320, .15), 160);
@@ -551,10 +564,14 @@
       if (res.fullRows.length) { b.collapse(res.fullRows); drawBoard(); hud('rows'); }
       if (goalsMet()) return win();
       if (b.isEmpty()) {
+        // Stage clear: bonus points, fresh rows dealt automatically, and every match in the next stage scores more.
+        const cleared = G.refills + 1, bonus = 100 * cleared;
+        b.score += bonus;
         G.refills++; b.refill(); sprinkle(0);
         if (G.cfg.endless) b.addsLeft++;
-        toast(G.cfg.endless ? 'Board cleared! +1 add' : 'Board cleared! Fresh tiles');
-        drawBoard(); hud();
+        drawBoard(); hud('stage');
+        stageBanner(cleared, bonus);
+        if (goalsMet()) return win();
       }
       checkStuck(); saveGame();
     };
@@ -655,11 +672,11 @@
     }
     save(); if (earned) award(earned);
     checkAwards(stamped ? 2200 : 900);
-    const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
+    const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
       (earned ? '<br>+' + earned + ' leaderboard points' : '') + '</p>';
     if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
     setTimeout(() => {
-      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' +
+      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
         (earned ? '<br>+' + earned + ' leaderboard points' : '') +
         '</p>' +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
@@ -686,7 +703,7 @@
     const s = G.b.score, rec = s > S.best; if (rec) { S.best = s; save(); }
     if (s >= 4) award(Math.floor(s / 4));
     checkAwards(700);
-    modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
+    modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + (G.refills ? '<br>Reached stage ' + (G.refills + 1) : '') + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
     $('#out').onclick = home; $('#again').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
   }
 

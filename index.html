@@ -293,6 +293,15 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .advin p{color:var(--mut);margin:8px 0 12px}.advin .btn{width:100%}.advin .btn[disabled]{opacity:.5}
 .adleft{color:var(--mut);font-weight:700;margin-top:-4px}
 .badge.ad{background:var(--teal);color:#fff;font-size:11px}
+.stagetag{font-style:normal;font-size:13px;font-weight:800;color:#fff;background:var(--teal);padding:2px 8px;border-radius:99px;vertical-align:middle;white-space:nowrap;display:inline-block}
+.stagetag:empty{display:none}.stagetag.bump{animation:bump .4s}
+.game{position:relative}
+.stageb{position:absolute;left:50%;top:38%;z-index:30;transform:translate(-50%,-50%);display:grid;gap:4px;justify-items:center;padding:18px 34px;border-radius:24px;
+  background:var(--teal);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.3);pointer-events:none;animation:stagein 2.2s cubic-bezier(.2,1.3,.4,1) forwards;white-space:nowrap}
+.stageb small{font-weight:800;letter-spacing:1px;text-transform:uppercase;opacity:.85}
+.stageb b{font-family:Fredoka;font-size:40px;line-height:1}
+.stageb span{font-weight:800;color:var(--sun);line-height:1.3}.stageb b{margin-bottom:6px}
+@keyframes stagein{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
 </style>
 </head>
 <body>

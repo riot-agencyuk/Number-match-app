@@ -302,6 +302,14 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .stageb b{font-family:Fredoka;font-size:40px;line-height:1}
 .stageb span{font-weight:800;color:var(--sun);line-height:1.3}.stageb b{margin-bottom:6px}
 @keyframes stagein{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
+.digits{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px 8px;min-height:26px}
+.digits small{font-weight:800;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);white-space:nowrap}
+.digits span{display:flex;gap:2px}
+.digits i{position:relative;font-style:normal;font-family:Fredoka;font-weight:600;font-size:19px;width:22px;text-align:center;color:var(--ink);transition:color .3s,opacity .3s}
+.digits i.gone{color:var(--mut);opacity:.55}
+.digits i::after{content:"";position:absolute;left:1px;right:1px;top:52%;height:2.5px;border-radius:2px;background:var(--coral);transform:scaleX(0) rotate(-12deg);transform-origin:left;transition:transform .35s ease-out}
+.digits i.gone::after{transform:scaleX(1) rotate(-12deg)}
+.digits i.pop{animation:bump .45s}
 </style>
 </head>
 <body>

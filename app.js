@@ -412,6 +412,7 @@
       '<div class="gbar"><button class="ib" id="quit" aria-label="Leave level">←</button><span class="t">' + cfg.title + (cfg.boss ? ' · Boss' : '') + (cfg.hard ? ' <em class="hardtag">🔥 Hard</em>' : '') + ' <em class="stagetag" id="stg"></em></span>' +
       '<button class="ib info" id="info" aria-label="How to play">i</button><span class="scorew"><span class="chip" id="score">0</span><span class="combo" id="combo" aria-live="polite"></span></span></div>' +
       '<div class="goals" id="goals"></div>' +
+      '<div class="digits" id="digits" aria-label="Numbers cleared"><small>Numbers cleared</small><span>' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<i data-d="' + d + '">' + d + '</i>').join('') + '</span></div>' +
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span><span class="hprog"><i id="hp"></i></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
@@ -460,6 +461,7 @@
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
     $('#goals').innerHTML = ch.join('');
     $('#score').textContent = b.score;
+    drawDigits();
     const sg = $('#stg'); if (sg) { sg.textContent = G.refills ? 'Stage ' + (G.refills + 1) : ''; if (bumpKey === 'stage') { sg.classList.remove('bump'); void sg.offsetWidth; sg.classList.add('bump'); } }
     const cb = $('#combo'), ct = G.combo > 1 ? '×' + mult().toFixed(2).replace(/\.?0+$/, '') : '';
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
@@ -468,6 +470,20 @@
     $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#hp').style.width = Math.round(100 * (1 - (G.nextHint - b.score) / HINT_EVERY)) + '%'; $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
     $('#hint').disabled = (noH && !canAd) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
+  }
+  // Numbers-cleared strip: a digit is crossed out once no tile with that number is left on the board.
+  function drawDigits() {
+    const el = $('#digits'); if (!el) return;
+    const live = new Set(G.b.cells.filter(x => !x.c).map(x => x.v));
+    let newly = 0;
+    el.querySelectorAll('i').forEach(i => {
+      const d = +i.dataset.d, gone = !live.has(d), was = i.classList.contains('gone');
+      i.classList.toggle('gone', gone);
+      if (gone && !was && G.digitsReady) { i.classList.remove('pop'); void i.offsetWidth; i.classList.add('pop'); newly++; }
+      i.setAttribute('aria-label', d + (gone ? ' cleared' : ''));
+    });
+    if (newly && !G.b.isEmpty()) setTimeout(() => beep(880, .12, 'triangle', .05), 120);
+    G.digitsReady = true;
   }
   const mult = () => 1 + Math.min(G.combo - 1, 4) * 0.125;
   // Stage N (after N-1 board clears): matches score 25% more per stage, up to double.

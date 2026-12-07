@@ -576,7 +576,7 @@
     if (left.length) {
       // A pair is still on the board (often far apart, or hidden among padlocks). Offer to show it for free, or add rows anyway.
       beep(160, .12, 'triangle'); buzz(40);
-      modal('<h2>There’s still a pair</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
+      modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>A pair is left</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
         '<div class="stack"><button class="btn" id="show">Show me (free)</button><button class="btn alt" id="anyway">Add rows anyway</button></div>', () => {});
       $('#show').onclick = () => {
         closeModal();
@@ -585,6 +585,7 @@
         const el = $('#board').children[p]; if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       };
       $('#anyway').onclick = () => { closeModal(); addRows(true); };
+      $('#mx').onclick = closeModal;
       return;
     }
     if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }

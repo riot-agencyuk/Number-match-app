@@ -280,6 +280,9 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 @keyframes throb{50%{transform:scale(1.06)}}
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){.hardm .sheet,.hardi,.hardi span{animation:none}}
+.sheet{position:relative}
+.mclose + h2{padding:0 34px}
+.mclose{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;color:var(--mut);background:var(--bg)}
 </style>
 </head>
 <body>

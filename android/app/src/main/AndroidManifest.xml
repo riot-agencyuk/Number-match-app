@@ -30,7 +30,7 @@
         <!-- AdMob app id. This is Google's public TEST id: replace it with your own before release. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-4655660253477641~8332943558"/>
     </application>
 
     <!-- Permissions -->

@@ -1140,10 +1140,12 @@
 
   // ---------- rewarded ads ----------
   // Ads only play when the player chooses to watch one for a hint. In the phone apps they come from
-  // Google AdMob (the ids below are Google's public TEST units: swap in your own before release).
+  // Google AdMob. AD_TESTING = true swaps in Google's test ads (use while developing, never in a release build).
   // In a browser a short sample ad stands in. Players who bought Remove ads get the reward without the ad.
   const AD_LIMIT = 5;   // ad rewards per day
-  const AD_UNIT = { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' };
+  const AD_TESTING = false;
+  const AD_UNIT = AD_TESTING ? { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' }
+    : { android: 'ca-app-pub-4655660253477641/7738047185', ios: 'ca-app-pub-4655660253477641/3977610627' };
   let adReady = null;
   function adsLeft() { const d = today(); if (!S.adDay || S.adDay.d !== d) S.adDay = { d, n: 0 }; return Math.max(0, AD_LIMIT - S.adDay.n); }
   function watchAd(onReward) {
@@ -1159,11 +1161,11 @@
     document.body.appendChild(veil);
     let got = false, h = null;
     try {
-      adReady = adReady || A.initialize({ initializeForTesting: true });
+      adReady = adReady || A.initialize({ initializeForTesting: AD_TESTING });
       await adReady;
       h = await A.addListener('onRewardedVideoAdReward', () => { got = true; });
       const platform = window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
-      await A.prepareRewardVideoAd({ adId: AD_UNIT[platform], isTesting: true, npa: !S.adsPersonal });
+      await A.prepareRewardVideoAd({ adId: AD_UNIT[platform], isTesting: AD_TESTING, npa: !S.adsPersonal });
       const r = await A.showRewardVideoAd();
       if (r && r.amount) got = true;
     } catch (e) { toast('Couldn’t load an ad right now. Try again later'); }

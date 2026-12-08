@@ -1147,6 +1147,25 @@
   const AD_UNIT = AD_TESTING ? { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' }
     : { android: 'ca-app-pub-4655660253477641/7738047185', ios: 'ca-app-pub-4655660253477641/3977610627' };
   let adReady = null;
+  // Runs once per launch in the phone apps, before any ad: Apple's tracking permission prompt (iOS),
+  // then Google's consent form where the law needs one (UK/EEA), then the ads SDK starts.
+  function adsConsent() {
+    const A = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+    if (!A) return Promise.resolve();
+    return adReady = adReady || (async () => {
+      if (window.Capacitor.getPlatform() === 'ios') try {
+        let st = (await A.trackingAuthorizationStatus()).status;
+        if (st === 'notDetermined') { await A.requestTrackingAuthorization(); st = (await A.trackingAuthorizationStatus()).status; }
+        if (S.att !== st) { if (S.adsPersonal === undefined || !S.att) S.adsPersonal = st === 'authorized'; S.att = st; save(); }
+      } catch (e) {}
+      try {
+        let info = await A.requestConsentInfo();
+        if (info.status === 'REQUIRED' && info.isConsentFormAvailable) info = await A.showConsentForm();
+        S.adsPrivOpt = info.privacyOptionsRequirementStatus === 'REQUIRED'; save();
+      } catch (e) {}
+      await A.initialize({ initializeForTesting: AD_TESTING });
+    })();
+  }
   function adsLeft() { const d = today(); if (!S.adDay || S.adDay.d !== d) S.adDay = { d, n: 0 }; return Math.max(0, AD_LIMIT - S.adDay.n); }
   function watchAd(onReward) {
     if (adsLeft() <= 0) return toast('No more ad rewards today. Come back tomorrow!');
@@ -1161,8 +1180,7 @@
     document.body.appendChild(veil);
     let got = false, h = null;
     try {
-      adReady = adReady || A.initialize({ initializeForTesting: AD_TESTING });
-      await adReady;
+      await adsConsent();
       h = await A.addListener('onRewardedVideoAdReward', () => { got = true; });
       const platform = window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
       await A.prepareRewardVideoAd({ adId: AD_UNIT[platform], isTesting: AD_TESTING, npa: !S.adsPersonal });
@@ -1214,7 +1232,9 @@
         '<h2 class="sec">Your choices</h2><div class="setlist">' +
         '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
         '<button class="set" id="pad">Personalised ads <span>' + (S.adsPersonal ? 'On' : 'Off') + '</span></button>' +
-        '<p class="pnote">Ads only play when you choose to watch one for a reward. Off means you only see ads that aren’t based on your activity.</p></div>' +
+        (isNative() && S.adsPrivOpt ? '<button class="set" id="adc">Ad privacy choices <span>›</span></button>' : '') +
+        '<p class="pnote">Ads only play when you choose to watch one for a reward. Off means you only see ads that aren’t based on your activity.' +
+        (S.att === 'denied' ? ' You turned off tracking for this app, so ads can’t be personalised on this iPhone (change it in Settings › Privacy & Security › Tracking).' : '') + '</p></div>' +
         '<h2 class="sec">Your rights</h2><div class="setlist">' +
         '<button class="set" id="pol">Read the privacy policy <span>›</span></button>' +
         '<button class="set" id="exp">Download my data <span>›</span></button>' +
@@ -1223,6 +1243,7 @@
       $('#back').onclick = back || settings;
       $('#lbs').onclick = () => { S.lbOff = !S.lbOff; save(); push(); toast(S.lbOff ? 'Your points are hidden from the leaderboard' : 'Your points are shown on the leaderboard'); draw(); };
       $('#pad').onclick = () => { S.adsPersonal = !S.adsPersonal; save(); draw(); };
+      if ($('#adc')) $('#adc').onclick = () => { const A = window.Capacitor.Plugins.AdMob; A.showPrivacyOptionsForm().catch(() => toast('Couldn’t open the ad choices right now')); };
       $('#pol').onclick = () => { const w = window.open('privacy-policy.html', '_blank'); if (!w) location.href = 'privacy-policy.html'; };
       $('#exp').onclick = () => {
         const data = JSON.stringify({ app: 'Tenfold World Tour', exported: new Date().toISOString(), progress: S }, null, 2);
@@ -1306,4 +1327,5 @@
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
   }
   home();
+  if (isNative()) setTimeout(adsConsent, 1500);
 }

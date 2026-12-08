@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenfold tester feedback</title>
+<meta name="claude:search" content="A feedback questionnaire for people testing the Tenfold World Tour number-matching game. Testers answer short questions about difficulty, hints, ads, features and bugs, then send their answers. Styled like a travel postcard in the game's teal, coral and sand colours. Also called a beta survey or playtest form.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, quick, like the game itself
+   IDEA: a postcard home from the World Tour, filled in by the tester
+   PICTURE: a postcard header with number tiles and a stamp
+   COLOUR and TYPE: sand ground, teal lead, coral accent; Fredoka titles, Nunito text
+   LAYOUT: one calm column of question cards, sticky progress, results view for the owner */
+:root{color-scheme:light dark;--bg:light-dark(#f3ede2,#0f1a1d);--card:light-dark(#fffdf8,#18262a);--ink:light-dark(#1d2a2e,#eef2ef);--mut:light-dark(#66726f,#9fb0ad);
+--line:light-dark(#e4dccd,#2a3b3f);--teal:#1f6f78;--teal2:light-dark(#1f6f78,#5fb7bf);--coral:#e8553d;--sun:#e0b84a;--tile:light-dark(#fff,#20323a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 80px}
+.card{position:relative;margin:20px 0 8px;border-radius:24px;background:var(--teal);color:#fff;overflow:hidden;box-shadow:0 14px 30px -18px #0b2a2e}
+.card svg{display:block;width:100%;height:auto}
+.card .txt{position:absolute;left:24px;bottom:22px;right:120px}
+.card h1{font-size:clamp(30px,6vw,44px)}
+.card p{margin:6px 0 0;opacity:.9;font-weight:700}
+.intro{color:var(--mut);margin:14px 4px 8px}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);padding:10px 4px}
+.bar .t{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--coral);border-radius:9px;transition:width .3s}
+.bar small{display:block;color:var(--mut);font-weight:800;font-size:13px;margin-top:4px}
+.sec{font-size:24px;margin:28px 4px 10px;color:var(--teal2)}
+.q{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin:10px 0}
+.q h3{font-size:18px;margin-bottom:4px}.q .h{color:var(--mut);font-size:14px;margin:0 0 10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opt{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--tile);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.opt[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.opt:focus-visible,textarea:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.scale{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:8px}
+.scale .opt{padding:8px 0;border-radius:14px;text-align:center}
+.ends{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;font-weight:700;margin-top:4px;gap:10px}
+textarea,input[type=text]{width:100%;font:16px/1.5 Nunito,sans-serif;color:var(--ink);background:var(--tile);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:6px}
+textarea{min-height:92px;resize:vertical}
+.btn{display:inline-flex;justify-content:center;align-items:center;min-height:52px;padding:0 26px;border:0;border-radius:16px;background:var(--coral);color:#fff;font:600 19px Fredoka,sans-serif;box-shadow:0 4px 0 #b8432d;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.send{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-top:24px}
+.note{color:var(--mut);font-size:14px;margin:0}
+.msg{padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--sun) 25%,var(--card));font-weight:700}
+.done{text-align:center;padding:40px 10px}.done h2{font-size:36px;margin:14px 0 8px}
+.tabs{display:flex;gap:6px;margin:16px 4px 0}.tabs a{padding:8px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:800;border:1px solid var(--line);background:var(--card)}
+.tabs a.on{background:var(--ink);color:var(--bg)}
+.rq{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:10px 0}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.row .m{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.row .m i{display:block;height:100%;background:var(--teal2)}
+.row b{text-align:right}
+.quote{border-left:3px solid var(--coral);padding:4px 10px;margin:8px 0;font-size:14px}
+.quote small{display:block;color:var(--mut)}
+@media(max-width:600px){.card .txt{right:24px;bottom:16px}.card .stamp{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <svg viewBox="0 0 680 260" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a9d8f"/><stop offset="1" stop-color="#1f6f78"/></linearGradient></defs>
+      <rect width="680" height="260" fill="url(#g)"/>
+      <circle cx="590" cy="58" r="30" fill="#fff" opacity=".2"/>
+      <path d="M0 210L60 170L110 196L170 150L240 192L300 160L380 200L450 166L520 198L600 172L680 196V260H0Z" fill="#185a61" opacity=".7"/>
+      <g font-family="Fredoka,sans-serif" font-weight="600" font-size="34" text-anchor="middle">
+        <g transform="translate(36 34) rotate(-6)"><rect width="54" height="54" rx="14" fill="#fff"/><text x="27" y="39" fill="#1d2a2e">7</text></g>
+        <g transform="translate(100 26) rotate(4)"><rect width="54" height="54" rx="14" fill="#e8553d"/><text x="27" y="39" fill="#fff">3</text></g>
+        <g transform="translate(164 38) rotate(-3)"><rect width="54" height="54" rx="14" fill="#fff"/><text x="27" y="39" fill="#1d2a2e">5</text></g>
+        <g transform="translate(228 28) rotate(5)"><rect width="54" height="54" rx="14" fill="#e0b84a"/><text x="27" y="39" fill="#1d2a2e">5</text></g>
+      </g>
+      <g class="stamp" transform="translate(560 120) rotate(-10)" fill="none" stroke="#fff" stroke-opacity=".85">
+        <circle r="52" stroke-width="3" stroke-dasharray="5 4"/><circle r="40" stroke-width="2"/>
+        <text y="-8" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="15" fill="#fff" stroke="none">TESTER</text>
+        <text y="14" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="13" fill="#fff" stroke="none" id="stampDate"></text>
+      </g>
+    </svg>
+    <div class="txt"><h1>Postcard from your tour</h1><p>Tell us how Tenfold played for you</p></div>
+  </div>
+  <nav class="tabs" id="tabs" hidden><a href="#form" id="tForm" class="on">Questionnaire</a><a href="#results" id="tRes">Results</a></nav>
+  <div id="main"></div>
+</div>
+<script>
+{
+const QS = [
+  ['About you'],
+  { id: 'name', type: 'short', q: 'Your name', h: 'Optional. Leave it blank to stay anonymous.' },
+  { id: 'device', type: 'one', q: 'What did you play on?', o: ['iPhone', 'Android phone', 'iPad or tablet', 'Computer'] },
+  { id: 'how', type: 'one', q: 'Which version did you play?', o: ['iPhone app (TestFlight)', 'Android app', 'Web browser link'] },
+  { id: 'time', type: 'one', q: 'Roughly how long have you played in total?', o: ['Under 15 min', '15 to 60 min', '1 to 3 hours', 'More than 3 hours'] },
+  { id: 'genre', type: 'one', q: 'How often do you play puzzle games?', o: ['Every day', 'Most weeks', 'Now and then', 'Hardly ever'] },
+  ['First impressions'],
+  { id: 'overall', type: 'scale', n: 5, q: 'Overall, how much do you like the game?', ends: ['Not for me', 'Love it'] },
+  { id: 'rules', type: 'scale', n: 5, q: 'How easy were the rules to understand at the start?', ends: ['Very confusing', 'Very clear'] },
+  { id: 'tutorial', type: 'one', q: 'Did the How to play screens help?', o: ['Yes', 'A bit', 'Not really', 'I skipped them'] },
+  { id: 'nav', type: 'scale', n: 5, q: 'How easy was it to find your way around the home screen?', ends: ['Lost', 'Easy'] },
+  ['Gameplay'],
+  { id: 'difficulty', type: 'scale', n: 5, q: 'How hard were the World Tour levels?', ends: ['Far too easy', 'Far too hard'], mid: 'About right' },
+  { id: 'hard', type: 'one', q: 'The 🔥 hard levels felt…', o: ['Too easy', 'About right', 'Too hard', 'I didn’t reach one'] },
+  { id: 'hints', type: 'one', q: 'Did you have enough hints?', o: ['Too few', 'About right', 'Too many', 'Never needed one'] },
+  { id: 'adwatch', type: 'one', q: 'Would you watch a short ad to get a hint?', o: ['Yes, often', 'Sometimes', 'Only if stuck', 'Never'] },
+  { id: 'ads', type: 'one', q: 'If you watched an ad, how was it?', o: ['Fine', 'A bit annoying', 'It didn’t load or broke', 'I didn’t watch one'] },
+  { id: 'stuck', type: 'one', q: 'Did you ever get stuck with no moves left?', o: ['Never', 'Once or twice', 'Often'] },
+  ['Features'],
+  { id: 'liked', type: 'many', q: 'Which parts did you enjoy?', h: 'Pick as many as you like.', o: ['City tour', 'Daily puzzle', 'Endless mode', 'Weekly event', 'Passport stamps', 'Awards', 'Stages and bonuses', 'Leaderboard'] },
+  { id: 'back', type: 'one', q: 'What would bring you back each day?', o: ['Daily puzzle and streak', 'Next city on the tour', 'Weekly event', 'Beating my score', 'Nothing yet'] },
+  ['Problems'],
+  { id: 'bugs', type: 'text', q: 'Did anything break, freeze or look wrong?', h: 'Say what you were doing and on which screen. Screenshots can go to the person who invited you.' },
+  { id: 'confusing', type: 'text', q: 'Was anything confusing?' },
+  ['Last words'],
+  { id: 'keep', type: 'one', q: 'Will you keep playing?', o: ['Definitely', 'Maybe', 'Probably not'] },
+  { id: 'nps', type: 'scale', n: 11, from: 0, q: 'How likely are you to recommend Tenfold to a friend?', ends: ['0 · Not at all', '10 · Very likely'] },
+  { id: 'best', type: 'text', q: 'What’s the best thing about it?' },
+  { id: 'change', type: 'text', q: 'If you could change one thing, what would it be?' },
+  { id: 'other', type: 'text', q: 'Anything else?' }
+];
+const QQ = QS.filter(x => !Array.isArray(x)), KEY = 'tenfold-feedback-draft';
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s), main = $('#main');
+let A = {}; try { A = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+let db = null, user = null, uid = null, sent = false;
+const d = new Date(); $('#stampDate').textContent = d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'short' }).toUpperCase() + ' ' + d.getFullYear();
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch (e) {} };
+const filled = q => { const v = A[q.id]; return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ''; };
+
+function qHtml(q) {
+  const v = A[q.id];
+  let body = '';
+  if (q.type === 'one' || q.type === 'many') body = '<div class="opts" role="group">' + q.o.map(o => {
+    const on = q.type === 'many' ? (v || []).includes(o) : v === o;
+    return '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + esc(o) + '" aria-pressed="' + on + '">' + esc(o) + '</button>'; }).join('') + '</div>';
+  else if (q.type === 'scale') { const from = q.from || 1;
+    body = '<div class="scale" style="--n:' + q.n + '" role="group">' + Array.from({ length: q.n }, (_, k) => k + from).map(n =>
+      '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + n + '" aria-pressed="' + (v === n) + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="ends"><span>' + q.ends[0] + '</span>' + (q.mid ? '<span>' + q.mid + '</span>' : '') + '<span>' + q.ends[1] + '</span></div>'; }
+  else if (q.type === 'short') body = '<input type="text" id="f-' + q.id + '" data-q="' + q.id + '" value="' + esc(v || '') + '" autocomplete="name">';
+  else body = '<textarea id="f-' + q.id + '" data-q="' + q.id + '">' + esc(v || '') + '</textarea>';
+  const lab = q.type === 'short' || q.type === 'text' ? '<label for="f-' + q.id + '"><h3>' + q.q + '</h3></label>' : '<h3>' + q.q + '</h3>';
+  return '<section class="q">' + lab + (q.h ? '<p class="h">' + q.h + '</p>' : '') + body + '</section>';
+}
+function progress() {
+  const n = QQ.filter(filled).length; $('#pi').style.width = Math.round(100 * n / QQ.length) + '%';
+  $('#pt').textContent = n + ' of ' + QQ.length + ' answered · every question is optional';
+}
+function form() {
+  if (sent) return thanks();
+  main.innerHTML = '<p class="intro">Thanks for testing! This takes about 3 minutes. Answer what you can and skip the rest. Your answers are saved on this device as you go, so you can come back to finish.</p>' +
+    '<div class="bar"><div class="t"><i id="pi"></i></div><small id="pt"></small></div>' +
+    QS.map(x => Array.isArray(x) ? '<h2 class="sec">' + x[0] + '</h2>' : qHtml(x)).join('') +
+    '<div class="send"><button class="btn" id="go">Send my postcard</button><button class="btn alt" id="cp">Copy my answers</button>' +
+    '<p class="note" id="sn"></p></div>';
+  progress(); sendNote();
+  main.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const q = QQ.find(x => x.id === b.dataset.q), raw = b.dataset.v, val = q.type === 'scale' ? +raw : raw;
+    if (q.type === 'many') { const s = new Set(A[q.id] || []); s.has(val) ? s.delete(val) : s.add(val); A[q.id] = [...s]; b.setAttribute('aria-pressed', s.has(val)); }
+    else { const was = A[q.id] === val; if (was) delete A[q.id]; else A[q.id] = val;
+      b.parentNode.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed', !was && o === b)); }
+    keep(); progress();
+  });
+  main.querySelectorAll('textarea,input[type=text]').forEach(t => t.oninput = () => { A[t.dataset.q] = t.value.slice(0, 2000); keep(); progress(); });
+  $('#go').onclick = submit; $('#cp').onclick = copy;
+}
+function sendNote() {
+  const n = $('#sn'); if (!n) return;
+  n.textContent = db ? 'Your answers go privately to the Tenfold team. Other testers can’t see them.'
+    : 'If sending doesn’t work for you, tap Copy my answers and paste them into a message to the person who invited you.';
+}
+function asText() {
+  return 'Tenfold feedback\n\n' + QQ.filter(filled).map(q => q.q + '\n' + (Array.isArray(A[q.id]) ? A[q.id].join(', ') : A[q.id])).join('\n\n');
+}
+async function copy() {
+  try { await navigator.clipboard.writeText(asText()); $('#cp').textContent = 'Copied ✓'; }
+  catch (e) { $('#sn').textContent = 'Copy didn’t work here. Select your answers and copy them by hand.'; }
+}
+async function submit() {
+  if (!QQ.some(filled)) { $('#sn').textContent = 'Answer at least one question first.'; return; }
+  if (!db || !uid) { $('#sn').innerHTML = '<span class="msg">Sending isn’t available here (you may need to sign in to Claude). Tap Copy my answers and send them by message instead.</span>'; return; }
+  const b = $('#go'); b.disabled = true; b.textContent = 'Sending…';
+  try {
+    await db.collection('responses').doc(uid).set(Object.assign({}, A, { at: new Date().toISOString() }));
+    sent = true; try { localStorage.removeItem(KEY); localStorage.setItem(KEY + '-sent', '1'); } catch (e) {}
+    thanks();
+  } catch (e) { b.disabled = false; b.textContent = 'Send my postcard'; $('#sn').innerHTML = '<span class="msg">That didn’t send. Try again, or tap Copy my answers and send them by message.</span>'; }
+}
+function thanks() {
+  main.innerHTML = '<div class="done"><svg width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><g transform="rotate(-10)" fill="none" stroke="#e8553d"><circle r="52" stroke-width="3" stroke-dasharray="5 4"/><circle r="40" stroke-width="2"/>' +
+    '<text y="7" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="20" fill="#e8553d" stroke="none">SENT</text></g></svg>' +
+    '<h2>Postcard delivered!</h2><p class="intro">Thank you, your feedback really helps shape the game. You can change your answers any time.</p>' +
+    '<button class="btn alt" id="again">Edit my answers</button></div>';
+  $('#again').onclick = async () => { sent = false;
+    try { const s = await db.collection('responses').doc(uid).get(); if (s.exists) { A = Object.assign({}, s.data()); delete A.at; } } catch (e) {}
+    form(); };
+}
+
+// owner-only summary: only readable by the artifact's owner and editors
+let all = null;
+function results() {
+  if (!all) { main.innerHTML = '<p class="intro">Loading answers…</p>'; return; }
+  const R = all, n = R.length;
+  if (!n) { main.innerHTML = '<p class="intro">No postcards yet. Share the link with your testers.</p>'; return; }
+  const bars = (q, counts) => Object.entries(counts).map(([k, c]) => '<div class="row"><span>' + esc(k) + '</span><span class="m"><i style="width:' + Math.round(100 * c / n) + '%"></i></span><b>' + c + '</b></div>').join('');
+  main.innerHTML = '<p class="intro"><b>' + n + '</b> postcard' + (n === 1 ? '' : 's') + ' received. Newest written answers first.</p>' + QQ.map(q => {
+    let body = '';
+    if (q.type === 'one' || q.type === 'many') { const c = {}; q.o.forEach(o => c[o] = 0); R.forEach(r => [].concat(r[q.id] || []).forEach(v => { if (v in c) c[v]++; })); body = bars(q, c); }
+    else if (q.type === 'scale') { const vals = R.map(r => r[q.id]).filter(v => typeof v === 'number'), c = {}; const from = q.from || 1;
+      for (let k = from; k < from + q.n; k++) c[k] = 0; vals.forEach(v => { if (v in c) c[v]++; });
+      const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '–';
+      body = '<p class="h">Average ' + avg + ' from ' + vals.length + ' answer' + (vals.length === 1 ? '' : 's') + '</p>' + bars(q, c); }
+    else body = R.filter(r => r[q.id]).sort((a, b) => String(b.at).localeCompare(String(a.at))).map(r => '<div class="quote">' + esc(r[q.id]) + '<small>' + esc(r.name || 'Anonymous') + ' · ' + esc(String(r.at || '').slice(0, 10)) + '</small></div>').join('') || '<p class="h">No answers yet.</p>';
+    return '<section class="rq"><h3>' + q.q + '</h3>' + body + '</section>';
+  }).join('');
+}
+function route() {
+  const r = location.hash === '#results' && all;
+  $('#tForm').classList.toggle('on', !r); $('#tRes').classList.toggle('on', !!r);
+  r ? results() : form();
+}
+window.addEventListener('hashchange', route);
+try { if (localStorage.getItem(KEY + '-sent')) sent = true; } catch (e) {}
+route();
+
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (user) uid = await user.id();
+    sendNote();
+    if (!db) return;
+    const t = setTimeout(() => {}, 10000);
+    try { const snap = await db.collection('responses').get(); clearTimeout(t);
+      all = snap.docs.map(s => s.data());
+      if (all.length && (all.length > 1 || !uid || !snap.docs.some(s => s.id === uid))) { $('#tabs').hidden = false; if (location.hash === '#results') route(); }
+      else all = null;
+    } catch (e) { clearTimeout(t); }
+  } catch (e) {}
+})();
+}
+</script>
+</body>
+</html>

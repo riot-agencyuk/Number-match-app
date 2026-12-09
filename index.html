@@ -61,7 +61,7 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .lv[disabled]{opacity:.4;cursor:default}
 .intro{margin:0 16px 16px;padding:14px 16px;border-radius:16px;background:var(--card);border-left:6px solid var(--h)}
 /* game */
-.game{height:100dvh;display:flex;flex-direction:column}
+.game{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;max-width:560px;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--bg);z-index:1}
 .gbar{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
 .gbar .t{flex:1;font-family:Fredoka;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .goals{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px;align-items:center}
@@ -296,7 +296,7 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .badge.ad{background:var(--teal);color:#fff;font-size:11px}
 .stagetag{font-style:normal;font-size:13px;font-weight:800;color:#fff;background:var(--teal);padding:2px 8px;border-radius:99px;vertical-align:middle;white-space:nowrap;display:inline-block}
 .stagetag:empty{display:none}.stagetag.bump{animation:bump .4s}
-.game{position:relative}
+
 .stageb{position:absolute;left:50%;top:38%;z-index:30;transform:translate(-50%,-50%);display:grid;gap:6px;justify-items:center;padding:28px 48px;border-radius:28px;min-width:260px;
   background:var(--teal);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.3);pointer-events:none;animation:stagein 2.2s cubic-bezier(.2,1.3,.4,1) forwards;white-space:nowrap}
 .stageb small{font-weight:800;letter-spacing:1px;text-transform:uppercase;opacity:.85}

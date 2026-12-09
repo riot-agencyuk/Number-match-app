@@ -155,11 +155,18 @@
   // Inside the phone apps (Capacitor) use native haptics; in a browser fall back to vibrate.
   const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
   const HAPTICS = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
-  const buzz = ms => {
+  // Haptics by kind: tick (menus), match, bad (not a pair), big (bonus, stage, award), win, lose, stamp
+  const BUZZ = { tick: ['i', 'LIGHT', 10], match: ['i', 'MEDIUM', 35], bad: ['n', 'WARNING', [40, 60, 40]], big: ['n', 'SUCCESS', [40, 40, 80]],
+    win: ['n', 'SUCCESS', [50, 50, 120]], lose: ['n', 'ERROR', [120, 60, 120]], stamp: ['i', 'HEAVY', 90] };
+  const buzz = kind => {
     if (!S.vibe) return;
+    const [t, style, ms] = BUZZ[kind] || BUZZ.tick;
     try {
-      if (HAPTICS) HAPTICS.impact({ style: (Array.isArray(ms) || ms >= 100) ? 'HEAVY' : ms >= 40 ? 'MEDIUM' : 'LIGHT' });
-      else if (navigator.vibrate) navigator.vibrate(ms);
+      if (HAPTICS) {
+        if (t === 'n') HAPTICS.notification({ type: style });
+        else HAPTICS.impact({ style });
+        if (kind === 'win' || kind === 'stamp') setTimeout(() => HAPTICS.impact({ style: 'HEAVY' }), 180);
+      } else if (navigator.vibrate) navigator.vibrate(ms);
     } catch (e) {}
   };
   let toastT;
@@ -317,7 +324,7 @@
       '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg><span>' + label + '</span></button>').join('') + '</nav>';
   }
   function bindTabs() {
-    app.querySelectorAll('.tb').forEach(b => b.onclick = () => { buzz(8); ({ home, daily: () => daily(0), pass: passport, me })[b.dataset.tab](); });
+    app.querySelectorAll('.tb').forEach(b => b.onclick = () => { buzz('tick'); ({ home, daily: () => daily(0), pass: passport, me })[b.dataset.tab](); });
   }
   function tourList(t) {
     if (t === 0) return [...Array(T.TOUR1).keys()];
@@ -372,10 +379,10 @@
     let curK = -1, raf = 0;
     const track = () => { raf = 0; const mid = car.scrollLeft + car.clientWidth / 2; let best = 0, bd = 1e9;
       cards.forEach((el, k) => { const dd = Math.abs(el.offsetLeft + el.clientWidth / 2 - mid); if (dd < bd) { bd = dd; best = k; } });
-      if (best !== curK) { if (curK >= 0) buzz(6); curK = best; cards.forEach((el, k) => el.classList.toggle('act', k === best)); app.querySelectorAll('.rdot').forEach(d => d.classList.toggle('sel', +d.dataset.k === best)); } };
+      if (best !== curK) { if (curK >= 0) buzz('tick'); curK = best; cards.forEach((el, k) => el.classList.toggle('act', k === best)); app.querySelectorAll('.rdot').forEach(d => d.classList.toggle('sel', +d.dataset.k === best)); } };
     car.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(track); }, { passive: true }); track();
     app.querySelectorAll('.rdot').forEach(d => d.onclick = () => centre(+d.dataset.k, true));
-    app.querySelectorAll('.tt').forEach(b => b.onclick = () => { homeTour = +b.dataset.t; buzz(8); home(); });
+    app.querySelectorAll('.tt').forEach(b => b.onclick = () => { homeTour = +b.dataset.t; buzz('tick'); home(); });
     app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => chapter(+b.dataset.open));
     app.querySelectorAll('.pcb[data-c]').forEach(b => b.onclick = () => openLevel(T.levelConfig(+b.dataset.c, +b.dataset.l)));
     if ($('#resume')) $('#resume').onclick = () => resumeGame(latestSave());
@@ -511,7 +518,7 @@
       (first ? '<div class="popr">🏆 First win: double points + 1 bonus row</div>' : '') +
       '<div class="stack"><button class="btn hardgo" id="go">I’m ready</button><button class="btn alt" id="no">Not now</button></div></div>', () => {});
     $('#modal').classList.add('hardm');
-    [220, 185, 147].forEach((f, k) => setTimeout(() => beep(f, .22, 'sawtooth', .04), k * 160)); buzz([60, 50, 60]);
+    [220, 185, 147].forEach((f, k) => setTimeout(() => beep(f, .22, 'sawtooth', .04), k * 160)); buzz('bad');
     $('#go').onclick = () => startGame(cfg);
     $('#no').onclick = () => { closeModal(); if (!$('.levels')) chapter(cfg.chapter); };
   }
@@ -637,7 +644,7 @@
     el.innerHTML = '<small>Board cleared!</small><b>Stage ' + (cleared + 1) + '</b><span>+' + bonus + ' bonus points</span><span>Every match ×' + stageMult().toFixed(2).replace(/\.?0+$/, '') + '</span><span>Fresh rows added</span>' +
       (G.cfg.endless ? '<span>+1 add</span>' : '');
     w.appendChild(el);
-    [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, .14, 'triangle', .05), k * 80)); buzz([30, 30, 60]);
+    [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, .14, 'triangle', .05), k * 80)); buzz('big');
     setTimeout(() => el.remove(), 2200);
   }
 
@@ -702,7 +709,7 @@
     if (b.canPair(a, i)) return doMatch(a, i);
     if (b.valuesMatch(b.cells[a].v, x.v)) toast('Not connected: something is in the way');
     else toast('Must be ' + T.rulesLabel(b.rules).replace('= or', 'equal, or'));
-    beep(160, .12, 'triangle'); buzz(40);
+    beep(160, .12, 'triangle'); buzz('bad');
     G.sel = null; drawBoard({ [a]: 'x', [i]: 'x' });
   }
 
@@ -719,7 +726,7 @@
     b.score += pts; G.sel = null;
     linkSound(res.gap > 0, G.combo); if (res.gems) setTimeout(() => beep(1320, .15), 160);
     if (res.fullRows.length) setTimeout(() => beep(990, .2, 'triangle'), 120);
-    buzz(15);
+    buzz('match');
     drawBoard({ [i]: 'pop', [j]: 'pop' });
     drawLink(i, j);
     hud(res.gems ? 'gems' : gone.length ? 'nums' : null);
@@ -761,7 +768,7 @@
     const left = force ? [] : G.b.findMoves();
     if (left.length) {
       // A pair is still on the board (often far apart, or hidden among padlocks). Offer to show it for free, or add rows anyway.
-      beep(160, .12, 'triangle'); buzz(40);
+      beep(160, .12, 'triangle'); buzz('bad');
       const nh = G.hints + dailyHintsLeft();
       modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>A pair is left</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
         '<div class="stack">' + (nh ? '<button class="btn" id="show">💡 Use a hint (' + nh + ' left)</button>'
@@ -809,7 +816,7 @@
     const cfg = G.cfg, b = G.b;
     let stars = b.addsLeft >= Math.ceil(cfg.adds / 2) ? 3 : b.addsLeft >= 1 ? 2 : 1;
     if (cfg.timer && G.time < cfg.timer * 0.2) stars = Math.min(stars, 2);
-    [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18), k * 110)); buzz([30, 40, 30]);
+    [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18), k * 110)); buzz('win');
     let next = null, title = 'Level complete!', earned = 0, stamped = 0;
     let streakMsg = '';
     if (cfg.daily) {
@@ -854,7 +861,7 @@
 
   function lose(why) {
     if (G.over) return;
-    G.over = true; hud(); clearSave(G.cfg.id); beep(220, .3, 'sawtooth', .05); buzz(120);
+    G.over = true; hud(); clearSave(G.cfg.id); beep(220, .3, 'sawtooth', .05); buzz('lose');
     const back = G.back, cfg = G.cfg;
     if (!cfg.daily) { S.fails = S.fails || {}; S.fails[cfg.id] = (S.fails[cfg.id] || 0) + 1; save(); }
     const f = (S.fails || {})[cfg.id] || 0;
@@ -942,7 +949,7 @@
       '<h2 class="pp-title">' + title + '</h2>' + info +
       '<div class="stack"><button class="btn" id="next">Next stop: ' + esc(nd.name) + ' ▸</button><button class="btn alt" id="pass">Passport</button></div>');
     $('#modal').classList.add('ceremony');
-    stampSound(); setTimeout(() => buzz([45]), 620);
+    stampSound(); setTimeout(() => buzz('stamp'), 620);
     $('#pass').onclick = () => { closeModal(); passport(); };
     $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1]));
   }
@@ -1059,7 +1066,7 @@
       '<h2>' + p.title + '</h2><p>' + p.text + '</p>' + (p.reward ? '<div class="popr">' + p.reward + '</div>' : '') +
       '<button class="btn" id="popok">' + (popQ.length ? 'Next' : 'Nice!') + '</button></div>';
     document.body.appendChild(el);
-    [784, 988, 1175, 1568].forEach((f, k) => setTimeout(() => beep(f, .16, 'triangle', .05), 150 + k * 90)); buzz([20, 30, 20]);
+    [784, 988, 1175, 1568].forEach((f, k) => setTimeout(() => beep(f, .16, 'triangle', .05), 150 + k * 90)); buzz('big');
     const ok = el.querySelector('#popok'); ok.focus();
     ok.onclick = () => { el.classList.add('out'); setTimeout(() => { el.remove(); if (popQ.length) nextPop(); }, 180); };
   }

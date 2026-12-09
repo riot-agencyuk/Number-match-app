@@ -1246,6 +1246,7 @@
         '<button class="set" id="pol">Read the privacy policy <span>›</span></button>' +
         '<button class="set" id="exp">Download my data <span>›</span></button>' +
         '<button class="set danger" id="del">Delete all my data <span>›</span></button>' +
+        '<p class="pnote">Questions about your data? Email <b>tenfoldgame.support@gmail.com</b></p>' +
         '<p class="pnote">Deleting removes your progress, rewards and settings from this device and your points from the leaderboard. It can’t be undone.</p></div>';
       $('#back').onclick = back || settings;
       $('#lbs').onclick = () => { S.lbOff = !S.lbOff; save(); push(); toast(S.lbOff ? 'Your points are hidden from the leaderboard' : 'Your points are shown on the leaderboard'); draw(); };

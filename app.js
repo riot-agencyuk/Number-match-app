@@ -1322,6 +1322,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
   window.addEventListener('pagehide', saveGame);
 
+  // no zooming on quick double taps or pinches (iPhone Safari and the app's web view)
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal') && !G) closeModal(); });
   if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}

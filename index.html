@@ -369,9 +369,20 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
 .mst{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:center}
 .mst b{font-family:Fredoka,sans-serif;font-weight:600;font-size:1.1rem;white-space:nowrap}.mst small{color:var(--mut);font-size:.72rem;font-weight:700}
 @media (prefers-reduced-motion:reduce){.pc,.pc.act .pcb,.pcdots i.cur{animation:none!important;transition:none}}
+
+/* phones held sideways (web only; the apps are locked to portrait): ask to turn back */
+.rotate{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  .rotate{display:flex;position:fixed;inset:0;z-index:100;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);color:var(--ink);text-align:center;padding:20px}
+  .rotate svg{width:64px;height:64px;animation:rot 2.4s ease-in-out infinite}
+  .rotate b{font-family:Fredoka,Nunito,sans-serif;font-size:24px;font-weight:600}
+  @keyframes rot{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+  @media (prefers-reduced-motion:reduce){.rotate svg{animation:none}}
+}
 </style>
 </head>
 <body>
+<div class="rotate" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg><b>Turn your phone upright</b><span>Tenfold plays best in portrait.</span></div>
 <div id="app"><p class="pad">Loading Tenfold…</p></div>
 <div class="toast" id="toast"></div>
 <script src="core.js"></script>

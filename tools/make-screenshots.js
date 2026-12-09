@@ -4,23 +4,25 @@ const fs = require('fs');
 const RAW = require('os').tmpdir() + '/tenfold-raw/'; fs.mkdirSync(RAW, { recursive: true });
 const OUT = require('path').join(__dirname, '../store/screenshots/');
 const URL = 'file://' + require('path').join(__dirname, '../index.html');
-const DEV = { iphone: { w: 440, h: 956, s: 3 } };   // 6.9" iPhone: 1320 x 2868
+const DEV = { iphone: { w: 440, h: 956, s: 3 }, "iphone63": { w: 402, h: 874, s: 3 } };   // 6.9" iPhone 1320x2868, 6.3" iPhone 1206x2622
 const ymd = d => d.toISOString().slice(0, 10);
 function baseState(upto, partial) {
   const stars = {}, dates = {};
   for (let c = 0; c < upto; c++) { for (let l = 0; l < 10; l++) stars[c + '-' + l] = (c * 7 + l) % 5 ? 3 : 2; dates[c] = ymd(new Date(Date.UTC(2026, 10, 2 + c * 2))); }
   for (let l = 0; l < partial; l++) stars[upto + '-' + l] = 3;
   const daily = {}, ontime = {};
-  for (let k = 1; k <= 14; k++) { const d = ymd(new Date(Date.UTC(2026, 11, 8 - k))); daily[d] = 3; ontime[d] = 1; }
+  const now = new Date(), loc = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  for (let k = 1; k <= 14; k++) { const d = loc(new Date(now.getFullYear(), now.getMonth(), now.getDate() - k)); daily[d] = 3; ontime[d] = 1; }
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
   return { stars, stampDates: dates, daily, ontime, best: 4820, sound: false, vibe: false, seen: { rules: 1, ch0: 1 }, expAt: 1000,
-    badges: { 'Warming up': '2026-11-27', 'Week warrior': '2026-12-01' }, bank: { adds: 2, h: 9 }, freezes: 1,
-    ev: { wk: '2026-12-07', n: 34, got: 3 }, hday: { d: '2026-12-08', used: 0, extra: 0 } };
+    badges: { 'Warming up': '2026-11-27', 'Week warrior': '2026-12-01' }, bank: { adds: 2, h: 9 }, freezes: 1, frozen: {},
+    ev: { wk: loc(mon), n: 34, got: 3 }, hday: { d: loc(now), used: 0, extra: 0 } };
 }
 (async () => {
   const br = await chromium.launch();
   for (const [dev, D] of Object.entries(DEV)) {
     const ctx = await br.newContext({ viewport: { width: D.w, height: D.h }, deviceScaleFactor: D.s });
-    await ctx.addInitScript(() => { Date.now = (n => () => n)(Date.parse('2026-12-08T10:00:00Z')); setInterval(() => { const b = document.getElementById('popok'); if (b) b.click(); }, 300); });
+    await ctx.addInitScript(() => { setInterval(() => { const b = document.getElementById('popok'); if (b) b.click(); }, 300); });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     const load = async st => { await p.goto(URL); await p.evaluate(s => localStorage.setItem('tenfold.v1', JSON.stringify(s)), st); await p.reload(); await p.waitForTimeout(1200); };
     const snap = async n => { await p.waitForTimeout(400); await p.screenshot({ path: RAW + dev + '-' + n + '.png' }); };

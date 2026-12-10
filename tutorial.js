@@ -9,6 +9,9 @@
     const general = !opts.rules;   // opened from the home screen, not from a particular level
     const rules = opts.rules || [{ t: 'sum', n: 10 }];
     const isDefault = rules.length === 1 && rules[0].t === 'sum' && rules[0].n === 10;
+    // the usual "sum to 10" needs no badge; only other rules are shown
+    const PLAIN = T.rulesLabel([{ t: 'sum', n: 10 }]);
+    const setRule = txt => { const e = $('.tut-rule'); if (e) { e.textContent = txt; e.style.display = txt === PLAIN ? 'none' : ''; } };
     const label = T.rulesLabel(rules).slice(5);                    // e.g. "sum to 10"
     // pairs that match under this level's rule (not equal ones), used across the steps
     const pairs = [];
@@ -34,8 +37,8 @@
     const STEPS = [
       { title: 'Match equal numbers', text: 'Tap two numbers that are the same, like 7 and 7, and they clear. Twins sitting side by side are easy, so they only score 1.',
         cells: () => [4, 7, 7, 2, 9, 1, 5, 3, 8, 6].map(v => ({ v })), run: async A => { await A.tap(1); await A.tap(2); await A.clear(1, 2, '+1'); } },
-      { title: general ? '…or numbers that fit the level’s rule' : isDefault ? '…or numbers that add up to 10' : '…or numbers that ' + label,
-        text: general ? 'The rule is in the blue badge at the top of every level. Early levels use “sum to 10”, so 3 and 7 match. Equal numbers always work too.'
+      { title: general || isDefault ? '…or numbers that add up to 10' : '…or numbers that ' + label,
+        text: general || isDefault ? 'Pairs that add up to 10 clear too, like 3 and 7. Equal numbers always work as well.'
           : 'This level’s rule (see the blue badge). For example ' + P(0).join(' and ') + '. Equal numbers always work too.',
         cells: () => { const [a, b] = general ? [3, 7] : P(0), f = filler(8, [a, b]); return [f[0], a, f[1], f[2], f[3], f[4], b, f[5], f[6], f[7]].map(v => ({ v })); },
         run: async A => { await A.tap(1); await A.tap(6); await A.clear(1, 6, '+2'); } },
@@ -69,7 +72,7 @@
     ];
     const demoCells = (r, a, b) => { const fit = (x, y) => x === y || matches(r, x, y), f = filler(8, [a, b], fit); return [f[0], a, b, f[1], f[2], f[3], f[4], f[5], f[6], f[7]].map(v => ({ v })); };
     if (general) STEPS.splice(2, 0, {
-      title: 'The rule changes as you travel', text: 'In World Tour II, new rules join “sum to 10”: differences, times tables, multiples and doubles. Always check the blue badge before you start!',
+      title: 'The rule changes as you travel', text: 'In World Tour II, levels bring new rules alongside “sum to 10”: differences, times tables, multiples and doubles. When a level has a new rule, it shows in a blue badge at the top.',
       cells: () => demoCells(DEMOS[0][0], DEMOS[0][1], DEMOS[0][2]), badge: T.rulesLabel([DEMOS[0][0]]),
       run: async A => {
         for (let k = 0; k < DEMOS.length; k++) {
@@ -119,7 +122,7 @@
         },
         unlock: async i => { const c = cellEl(i); c.classList.add('x'); await sleep(350, t); c.classList.remove('l', 'x'); c.classList.add('pop'); await sleep(700, t); },
         wait: ms => sleep(ms, t),
-        badge: txt => { const b = $('.tut-rule'); b.textContent = txt; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); },
+        badge: txt => { const b = $('.tut-rule'); setRule(txt); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); },
         board: cells => drawCells(cells),
         glow: async (i, j) => { finger.classList.remove('on'); cellEl(i).classList.add('h'); cellEl(j).classList.add('h'); await sleep(1300, t); cellEl(i).classList.remove('h'); cellEl(j).classList.remove('h'); }
       };
@@ -134,7 +137,7 @@
       btn.textContent = S.btn || ''; btn.style.visibility = S.btn ? 'visible' : 'hidden';
       try {
         for (;;) {
-          drawCells(S.cells()); $('.tut-rule').textContent = S.badge || T.rulesLabel(rules);
+          drawCells(S.cells()); setRule(S.badge || T.rulesLabel(rules));
           finger.classList.remove('on', 'press'); flt.classList.remove('go');
           await sleep(700, t);
           await S.run(api(t));

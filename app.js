@@ -187,8 +187,8 @@
   }
   function closeModal() { const m = $('#modal'); if (m) m.remove(); }
   const RULES = '<ol class="rules">' +
-    '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that fit the <b>level’s rule</b>, shown in the blue badge at the top of every level.</li>' +
-    '<li>Pairs that <b>add up to 10</b> (3 and 7) are the heart of Tenfold. In World Tour II, levels bring a new maths rule: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
+    '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that <b>add up to 10</b> (3 and 7). In World Tour II some levels add a new rule, shown in a blue badge at the top.</li>' +
+    '<li>World Tour II rules: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
     '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few.</li>' +
@@ -420,8 +420,10 @@
     for (let l = 0; l < NLV; l++) {
       const s = S.stars[c + '-' + l] || 0, open = lvUnlocked(c, l), boss = l === NLV - 1;
       const hard = T.levelConfig(c, l).hard;
-      lv += '<button class="lv' + (boss ? ' boss' : '') + (hard ? ' hard' : '') + '" data-l="' + l + '"' + (open ? '' : ' disabled') + ' aria-label="Level ' + (l + 1) + (hard ? ', hard' : '') + '">' +
-        (boss ? 'B' : l + 1) + '<small>' + (open ? '★'.repeat(s) || '·' : '🔒') + '</small></button>';
+      const sv = open && S.saves && S.saves[T.levelConfig(c, l).id], pr = sv ? saveProgress(sv) : -1;
+      lv += '<button class="lv' + (boss ? ' boss' : '') + (hard ? ' hard' : '') + (sv ? ' going' : '') + '" data-l="' + l + '"' + (open ? '' : ' disabled') + ' aria-label="Level ' + (l + 1) + (hard ? ', hard' : '') + (sv ? ', in progress ' + pr + '%' : '') + '">' +
+        (boss ? 'B' : l + 1) + (open && sv && !s ? '<small class="pct">' + pr + '%' : '<small>' + (open ? '★'.repeat(s) || '·' : '🔒')) + '</small>' +
+        (sv ? '<span class="lvbar"><i style="width:' + Math.max(4, pr) + '%"></i></span>' : '') + '</button>';
     }
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>' + C.name + '</h1><span class="chip">★ ' + chStars(c) + '/' + NLV * 3 + '</span></div>' +
       '<p class="intro" style="--h:' + C.hue + '">' + C.intro + ' Level 10 is a boss level; 🔥 levels are hard.' + (C.tour === 2 ? ' Check each level’s rule before you play.' : '') + '</p><div class="levels" style="--h:' + C.hue + '">' + lv + '</div>';
@@ -477,6 +479,17 @@
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
     save();
+  }
+  // How far an unfinished game is towards its goals, 0..100 (average over the level's goals).
+  function saveProgress(sv) {
+    const g = sv.cfg.goals || {}, st = sv.st || {}, cells = sv.cells || [], part = [];
+    if (g.score) part.push(st.score / g.score);
+    if (g.gems) part.push(st.gemsGot / g.gems);
+    if (g.rows) part.push(st.rowsCleared / g.rows);
+    if (g.nums) part.push((st.numsCleared || 0) / g.nums);
+    if (g.clear && cells.length) part.push(cells.filter(x => x[1]).length / cells.length);
+    if (!part.length) return 0;
+    return Math.round(100 * part.reduce((a, x) => a + Math.min(1, Math.max(0, x || 0)), 0) / part.length);
   }
   function clearSave(id) { if (S.saves && S.saves[id]) { delete S.saves[id]; save(); } }
   function latestSave() {
@@ -601,7 +614,8 @@
 
   function hud(bumpKey) {
     const b = G.b, g = G.cfg.goals, ch = [];
-    ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
+    const plain = b.rules.length === 1 && b.rules[0].t === 'sum' && b.rules[0].n === 10;   // the usual rule needs no badge
+    if (!plain) ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
     if (g.gems) ch.push('<span class="chip' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + '</span>');
     if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
     if (g.clear) { const n = b.cells.filter(x => !x.c).length; ch.push('<span class="chip' + (!n ? ' done' : '') + '">🧹 Clear ' + n + '</span>'); }

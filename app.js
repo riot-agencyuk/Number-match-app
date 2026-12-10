@@ -916,15 +916,17 @@
     }
     save(); if (earned) award(earned);
     checkAwards(stamped ? 2200 : 900);
-    const goalOk = cfg.endless ? '' : '<p class="goalok">🎯 Goal reached: ' + goalShort(cfg).replace(/^./, c => c.toLowerCase()) + '!' +
+    const goalOk = cfg.endless ? '' : '<p class="goalok">🎯 Goal reached: ' + goalList(cfg).map(x => x.s.replace(/^./, c => c.toLowerCase())).join(' and ') + '!' +
       (stars < 3 ? '<br><small>For ' + (stars === 2 ? '3 stars' : 'more stars') + ', ' + (b.addsLeft >= Math.ceil(cfg.adds / 2) ? 'finish with more time on the clock' : 'win with ' + plural(Math.ceil(cfg.adds / 2), 'extra row') + ' unused') + '.</small>' : '') + '</p>';
-    const info = '<div class="stars">' + starStr(stars) + '</div>' + goalOk + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + plural(b.addsLeft, 'extra row') + ' to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
-      (earned ? '<br>+' + earned + ' leaderboard points' : '') + (stamped ? '<br>💡 +3 hints for finishing the city' : '') + '</p>';
+    // Results, one row each: label on the left, value on the right.
+    const stats = '<dl class="wstats">' + [
+      ['Score', b.score], ['Pairs matched', b.pairs], ['Extra rows unused', b.addsLeft],
+      G.refills && ['Stage reached', G.refills + 1], earned && ['Leaderboard points', '+' + earned], stamped && ['💡 Hints for finishing the city', '+3']
+    ].filter(Boolean).map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
+    const info = '<div class="stars">' + starStr(stars) + '</div>' + goalOk + stats;
     if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
     setTimeout(() => {
-      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + goalOk + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + plural(b.addsLeft, 'extra row') + ' to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
-        (earned ? '<br>+' + earned + ' leaderboard points' : '') +
-        '</p>' +
+      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + goalOk + streakMsg + stats +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
       $('#again').onclick = () => startGame(cfg);
       if (next) $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1])); else $('#done').onclick = G.back;

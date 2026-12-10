@@ -1274,7 +1274,7 @@
       app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Privacy</h1></div>' +
         '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account and no analytics. ' +
         'Ads only play when you choose to watch one for a hint; in the phone apps they come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
-        'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name.</p></div>' +
+        'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name. On iPhone, rankings use Apple Game Center: if you’re signed in, your points are sent to Apple and shown next to your Game Center name.</p></div>' +
         '<h2 class="sec">Your choices</h2><div class="setlist">' +
         '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
         '<button class="set" id="pad">Personalised ads <span>' + (S.adsPersonal ? 'On' : 'Off') + '</span></button>' +
@@ -1288,7 +1288,7 @@
         '<p class="pnote">Questions about your data? Email <b>tenfoldgame.support@gmail.com</b></p>' +
         '<p class="pnote">Deleting removes your progress, rewards and settings from this device and your points from the leaderboard. It can’t be undone.</p></div>';
       $('#back').onclick = back || settings;
-      $('#lbs').onclick = () => { S.lbOff = !S.lbOff; save(); push(); toast(S.lbOff ? 'Your points are hidden from the leaderboard' : 'Your points are shown on the leaderboard'); draw(); };
+      $('#lbs').onclick = () => { S.lbOff = !S.lbOff; save(); push(); gcSync(); toast(S.lbOff ? 'Your points are hidden from the leaderboard' : 'Your points are shown on the leaderboard'); draw(); };
       $('#pad').onclick = () => { S.adsPersonal = !S.adsPersonal; save(); draw(); };
       if ($('#adc')) $('#adc').onclick = () => { const A = window.Capacitor.Plugins.AdMob; A.showPrivacyOptionsForm().catch(() => toast('Couldn’t open the ad choices right now')); };
       $('#pol').onclick = () => { const w = window.open('privacy-policy.html', '_blank'); if (!w) location.href = 'privacy-policy.html'; };
@@ -1332,8 +1332,40 @@
     writing = writing.then(() => DB.doc('lb/' + ME).set({ wk: p.wk, wp: off ? 0 : p.wp, mo: p.mo, mp: off ? 0 : p.mp, at: Date.now() })).catch(() => {});
   }
   function award(n) {
-    const p = lbPoints();
-    S.lb = { wk: p.wk, wp: p.wp + n, mo: p.mo, mp: p.mp + n }; save(); push();
+    const p = lbPoints(), all = Math.max((S.lb && S.lb.all) || 0, p.mp) + n;
+    S.lb = { wk: p.wk, wp: p.wp + n, mo: p.mo, mp: p.mp + n, all }; save(); push(); gcSync();
+  }
+
+  // ---------- Apple Game Center (iPhone app): weekly and all-time leaderboards ----------
+  // Leaderboard IDs must match the ones set up in App Store Connect (Features > Game Center).
+  const GC_WEEK = 'tenfold.weekly', GC_ALL = 'tenfold.alltime';
+  const GC = NATIVE && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios' && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('GameCenter') : null;
+  let gcMe = null;   // { authenticated, name } once Game Center has answered
+  function gcSignIn() {
+    if (!GC) return Promise.resolve(null);
+    return GC.signIn().then(r => { gcMe = r; gcSync(); return r; }).catch(() => null);
+  }
+  function gcSync() {
+    if (!GC || !gcMe || !gcMe.authenticated || S.lbOff) return;
+    const p = lbPoints(), all = Math.max((S.lb && S.lb.all) || 0, p.mp);
+    if (p.wp > 0) GC.submitScore({ leaderboardIDs: [GC_WEEK], score: p.wp }).catch(() => {});
+    if (all > 0) GC.submitScore({ leaderboardIDs: [GC_ALL], score: all }).catch(() => {});
+  }
+  if (GC) setTimeout(gcSignIn, 1500);   // after the splash: first time shows Apple's sign-in, later a "Welcome back" banner
+  function gcBox(box) {
+    const all = Math.max((S.lb && S.lb.all) || 0, lbPoints().mp);
+    const draw = () => {
+      const ok = gcMe && gcMe.authenticated;
+      box.innerHTML = ok
+        ? '<li class="lbmsg">Signed in to Game Center as <b>' + esc(gcMe.name || 'you') + '</b>. All-time points: <b>' + all + '</b>.</li>' +
+          '<li class="lbgc"><button class="btn" id="gcw">This week’s ranking</button><button class="btn alt" id="gca">All-time ranking</button></li>' +
+          (S.lbOff ? '<li class="lbmsg">Your points are hidden (Settings › Show my points on the leaderboard).</li>' : '')
+        : '<li class="lbmsg">Rankings use <b>Game Center</b>. Sign in to compare your points with players everywhere. If nothing appears, sign in under iPhone Settings › Game Center.</li>' +
+          '<li class="lbgc"><button class="btn" id="gcs">Sign in to Game Center</button></li>';
+      if (ok) { $('#gcw').onclick = () => GC.showLeaderboard({ leaderboardID: GC_WEEK }).catch(() => toast('Couldn’t open Game Center')); $('#gca').onclick = () => GC.showLeaderboard({ leaderboardID: GC_ALL }).catch(() => toast('Couldn’t open Game Center')); }
+      else $('#gcs').onclick = () => { box.innerHTML = '<li class="lbmsg">Opening Game Center…</li>'; gcSignIn().then(draw); };
+    };
+    if (gcMe) draw(); else { box.innerHTML = '<li class="lbmsg">Connecting to Game Center…</li>'; gcSignIn().then(draw); }
   }
   async function leaderboard(tab) {
     stopGame();
@@ -1341,11 +1373,14 @@
     const period = tab === 'wk' ? 'Week of ' + new Date(p.wk + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
       : new Date(p.mo + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Leaderboard</h1></div>' +
-      '<div class="tabs"><button class="tab' + (tab === 'wk' ? ' on' : '') + '" id="tw">This week</button><button class="tab' + (tab === 'mo' ? ' on' : '') + '" id="tm">This month</button></div>' +
-      '<p class="lbsub">' + period + ' · you: <b>' + mine + ' pts</b></p><ol class="lb" id="lb"><li class="lbmsg">Loading…</li></ol>' +
-      '<p class="lbsub">Points come from new wins (the level’s score), better stars (half), daily puzzles and a quarter of each Endless score. Resets every Monday and every 1st.</p>';
-    $('#back').onclick = me; $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo');
+      (GC ? '<p class="lbsub">This week: <b>' + p.wp + ' pts</b></p>'
+        : '<div class="tabs"><button class="tab' + (tab === 'wk' ? ' on' : '') + '" id="tw">This week</button><button class="tab' + (tab === 'mo' ? ' on' : '') + '" id="tm">This month</button></div>' +
+          '<p class="lbsub">' + period + ' · you: <b>' + mine + ' pts</b></p>') +
+      '<ol class="lb" id="lb"><li class="lbmsg">Loading…</li></ol>' +
+      '<p class="lbsub">Points come from new wins (the level’s score), better stars (half), daily puzzles and a quarter of each Endless score. ' + (GC ? 'The weekly ranking resets every Monday.' : 'Resets every Monday and every 1st.') + '</p>';
+    $('#back').onclick = me; if (!GC) { $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo'); }
     const box = $('#lb');
+    if (GC) return gcBox(box);
     if (!DB) { box.innerHTML = '<li class="lbmsg">' + (NATIVE ? 'Online leaderboards are coming soon. Your points are being counted.' : 'The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.') + '</li>'; return; }
     const key = tab === 'wk' ? 'wk' : 'mo', pts = tab === 'wk' ? 'wp' : 'mp', want = tab === 'wk' ? p.wk : p.mo;
     const timer = setTimeout(() => { box.innerHTML = '<li class="lbmsg">Can’t reach the leaderboard right now.</li>'; }, 10000);

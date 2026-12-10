@@ -1119,6 +1119,7 @@
       if (!first) celebrate({ kicker: 'Award unlocked', icon: a.icon, title: a.name, text: a.desc + '. Find all your awards in Settings.' }, delay);
     }
     if (any || first) save();
+    gcAchievements();
   }
 
   // ---------- awards ----------
@@ -1343,7 +1344,7 @@
   let gcMe = null;   // { authenticated, name } once Game Center has answered
   function gcSignIn() {
     if (!GC) return Promise.resolve(null);
-    return GC.signIn().then(r => { gcMe = r; gcSync(); return r; }).catch(() => null);
+    return GC.signIn().then(r => { gcMe = r; gcSync(); gcAchievements(); return r; }).catch(() => null);
   }
   function gcSync() {
     if (!GC || !gcMe || !gcMe.authenticated || S.lbOff) return;
@@ -1352,17 +1353,38 @@
     if (all > 0) GC.submitScore({ leaderboardIDs: [GC_ALL], score: all }).catch(() => {});
   }
   if (GC) setTimeout(gcSignIn, 1500);   // after the splash: first time shows Apple's sign-in, later a "Welcome back" banner
+  // Game Center achievements mirror the in-game awards. IDs must match App Store Connect (store/achievements.md).
+  const GC_ACH = {
+    'First stamp': 'first_stamp', 'Globetrotter': 'globetrotter', 'World traveller': 'world_traveller', 'Maths master': 'maths_master',
+    'Explorer': 'explorer', 'Star collector': 'star_collector', 'Star gazer': 'star_gazer', 'Regular': 'daily_7', 'Devoted': 'daily_30',
+    'Daily century': 'daily_100', 'Marathon': 'endless_1000', 'Ultra marathon': 'endless_3000', 'Event champion': 'event_1', 'Event legend': 'event_5',
+    'Warming up': 'streak_3', 'Week warrior': 'streak_7', 'Fortnight flame': 'streak_14', 'Monthly master': 'streak_30',
+    'Unstoppable': 'streak_60', 'Century club': 'streak_100', 'Year of numbers': 'streak_365'
+  };
+  // Sends progress that changed since last time (Game Center keeps the highest value, so only increases are sent).
+  function gcAchievements() {
+    if (!GC || !gcMe || !gcMe.authenticated) return;
+    const sent = S.gcAch || {}, out = [];
+    for (const a of awardList()) {
+      const id = GC_ACH[a.name]; if (!id) continue;
+      const pct = a.done ? 100 : Math.floor(100 * a.v / a.goal);
+      if (pct > (sent[id] || 0)) out.push({ id: 'tenfold.' + id, percent: pct, key: id });
+    }
+    if (!out.length) return;
+    GC.reportAchievements({ achievements: out.map(o => ({ id: o.id, percent: o.percent })) })
+      .then(() => { S.gcAch = Object.assign({}, S.gcAch, Object.fromEntries(out.map(o => [o.key, o.percent]))); save(); }).catch(() => {});
+  }
   function gcBox(box) {
     const all = Math.max((S.lb && S.lb.all) || 0, lbPoints().mp);
     const draw = () => {
       const ok = gcMe && gcMe.authenticated;
       box.innerHTML = ok
         ? '<li class="lbmsg">Signed in to Game Center as <b>' + esc(gcMe.name || 'you') + '</b>. All-time points: <b>' + all + '</b>.</li>' +
-          '<li class="lbgc"><button class="btn" id="gcw">This week’s ranking</button><button class="btn alt" id="gca">All-time ranking</button></li>' +
+          '<li class="lbgc"><button class="btn" id="gcw">This week’s ranking</button><button class="btn alt" id="gca">All-time ranking</button><button class="btn alt" id="gcx">Game Center achievements</button></li>' +
           (S.lbOff ? '<li class="lbmsg">Your points are hidden (Settings › Show my points on the leaderboard).</li>' : '')
         : '<li class="lbmsg">Rankings use <b>Game Center</b>. Sign in to compare your points with players everywhere. If nothing appears, sign in under iPhone Settings › Game Center.</li>' +
           '<li class="lbgc"><button class="btn" id="gcs">Sign in to Game Center</button></li>';
-      if (ok) { $('#gcw').onclick = () => GC.showLeaderboard({ leaderboardID: GC_WEEK }).catch(() => toast('Couldn’t open Game Center')); $('#gca').onclick = () => GC.showLeaderboard({ leaderboardID: GC_ALL }).catch(() => toast('Couldn’t open Game Center')); }
+      if (ok) { $('#gcw').onclick = () => GC.showLeaderboard({ leaderboardID: GC_WEEK }).catch(() => toast('Couldn’t open Game Center')); $('#gca').onclick = () => GC.showLeaderboard({ leaderboardID: GC_ALL }).catch(() => toast('Couldn’t open Game Center')); $('#gcx').onclick = () => GC.showAchievements().catch(() => toast('Couldn’t open Game Center')); }
       else $('#gcs').onclick = () => { box.innerHTML = '<li class="lbmsg">Opening Game Center…</li>'; gcSignIn().then(draw); };
     };
     if (gcMe) draw(); else { box.innerHTML = '<li class="lbmsg">Connecting to Game Center…</li>'; gcSignIn().then(draw); }

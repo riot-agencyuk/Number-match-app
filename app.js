@@ -187,6 +187,7 @@
   }
   function closeModal() { const m = $('#modal'); if (m) m.remove(); }
   const RULES = '<ol class="rules">' +
+    '<li><b>Win each level by reaching its goal</b> (🎯 at the top of the screen): score enough points, collect gems, or clear numbers. The goal is shown before the level starts, and you can tap it any time to see it again.</li>' +
     '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that <b>add up to 10</b> (3 and 7). In World Tour II some levels add a new rule, shown in a blue badge at the top.</li>' +
     '<li>World Tour II rules: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
@@ -542,14 +543,16 @@
     if (cfg.hard && !(cfg.level === 0 && !S.seen['ch' + cfg.chapter])) return hardCard(cfg);
     if (cfg.level === 0 && !S.seen['ch' + cfg.chapter]) {
       S.seen['ch' + cfg.chapter] = 1; save();
-      modal('<small>' + (C.tour === 3 ? 'Expedition ' + C.exp : 'Stop ' + (cfg.chapter % T.TOUR1 + 1)) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
-      $('#ok').onclick = () => startGame(cfg);
+      modal('<small>' + (C.tour === 3 ? 'Expedition ' + C.exp : 'Stop ' + (cfg.chapter % T.TOUR1 + 1)) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p>' +
+        goalList(cfg).map(x => '<div class="gcgoal"><span>🎯</span><div><b>Level 1 goal: ' + x.s + '</b><small>' + x.d + '</small></div></div>').join('') +
+        '<p class="gcstars">' + starRule(cfg) + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
+      $('#ok').onclick = () => startGame(cfg, null, true);
       return;
     }
     startGame(cfg);
   }
 
-  function startGame(cfg, resume) {
+  function startGame(cfg, resume, quietGoal) {
     stopGame();
     if (resume) cfg = resume.cfg;
     else {
@@ -560,7 +563,7 @@
       const seed = (Math.random() * 4294967296) >>> 0;
       cfg = Object.assign({}, base, { seed, base }, bonus ? { adds: base.adds + bonus, retryBonus: bonus } : {});
     }
-    G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0 };
+    G = { cfg, b: new T.Board(cfg), sel: null, hints: 0, time: cfg.timer, combo: 0, lastT: 0, over: false, refills: 0, quietGoal: !!quietGoal };
     if (resume) {
       const b = G.b;
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
@@ -617,14 +620,36 @@
     }, 1000);
     drawBoard(); hud(); checkStuck();
     if (resume) { toast('Welcome back! Carry on where you left off'); if (G.b.cells.length > 45) { const w = $('#wrap'); w.scrollTop = w.scrollHeight; } }
-    else if (cfg.tour >= 2) ruleCard(cfg);
-    else if (cfg.goals.clear) toast('Goal: clear every number on the board' + (cfg.retryBonus ? ' · retry bonus +' + cfg.retryBonus + ' rows' : ''));
-    else if (cfg.retryBonus) toast('Retry bonus: +' + cfg.retryBonus + ' add rows');
+    else if (cfg.endless) { /* no goal: play as long as you can */ }
+    else if (cfg.hard) { if (cfg.retryBonus) toast('Retry bonus: +' + cfg.retryBonus + ' add rows'); }   // the hard-level card already showed the goal
+    else if (G.quietGoal) toast('🎯 Goal: ' + goalShort(cfg));
+    else if (cfg.tour >= 2 || !(cfg.daily ? S.daily[cfg.daily] : S.stars[cfg.id])) goalCard(cfg);   // new levels (and every Tour II level, whose rule changes)
+    else toast('🎯 Goal: ' + goalShort(cfg) + (cfg.retryBonus ? ' · retry bonus +' + cfg.retryBonus + ' rows' : ''));
   }
-  function ruleCard(cfg) {
-    const ex = T.ruleExamples(cfg.rules).slice(0, 6).join(', ');
-    modal('<small>' + cfg.title + '</small><h2>This level’s rule</h2><p style="font-size:20px;color:var(--ink);font-weight:800">Match numbers that are equal, or that ' +
-      T.rulesLabel(cfg.rules).slice(5) + '.</p><p>Examples: ' + ex + (cfg.retryBonus ? '<br>Retry bonus: +' + cfg.retryBonus + ' add rows' : '') + '</p><div class="row"><button class="btn" id="ok">Start</button></div>');
+  // What a level asks for, in words: [{ s: short label, d: how to do it }]
+  function goalList(cfg) {
+    const g = cfg.goals || {}, L = [];
+    if (g.score) L.push({ s: 'Score ' + g.score + ' points', d: 'Every pair you clear scores points. Pairs far apart, cleared rows and quick combos score more.' });
+    if (g.gems) L.push({ s: 'Collect ' + g.gems + ' gems', d: 'Gems are the tiles with a blue frame. Clear a gem tile to collect it.' });
+    if (g.nums) L.push({ s: 'Clear ' + g.nums + ' numbers', d: 'Clear every tile of a number to cross it out in the strip above the board.' });
+    if (g.clear) L.push({ s: 'Clear every number', d: 'Remove every tile from the board.' });
+    if (g.rows) L.push({ s: 'Clear ' + g.rows + ' rows', d: 'Empty a whole row to clear it.' });
+    return L;
+  }
+  const goalShort = cfg => goalList(cfg).map(x => x.s).join(' and ');
+  const starRule = cfg => { const k = Math.ceil(cfg.adds / 2); return '★★★ win with ' + plural(k, 'extra row') + ' unused · ★★ with 1 unused · ★ any win'; };
+  // Shown over the board before a level starts: the goal, how to reach it, and (Tour II) the level's rule.
+  function goalCard(cfg) {
+    const L = goalList(cfg), two = cfg.tour >= 2 && cfg.rules;
+    const rule = two ? '<div class="gcrule"><b>This level’s rule:</b> match numbers that are equal, or that ' + T.rulesLabel(cfg.rules).slice(5) + '.<br><small>Examples: ' + T.ruleExamples(cfg.rules).slice(0, 6).join(', ') + '</small></div>' : '';
+    const extra = ['➕ ' + plural(cfg.adds, 'extra row') + ' to add when you run out of pairs'];
+    if (cfg.timer) extra.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
+    if (cfg.retryBonus) extra.push('🎁 Retry bonus: +' + plural(cfg.retryBonus, 'extra row'));
+    modal('<div class="goalcard"><small>' + esc(cfg.title) + (cfg.boss ? ' · Boss' : '') + '</small><h2>Your goal</h2>' +
+      L.map(x => '<div class="gcgoal"><span>🎯</span><div><b>' + x.s + '</b><small>' + x.d + '</small></div></div>').join('') +
+      rule + '<ul class="hardl">' + extra.map(b => '<li>' + b + '</li>').join('') + '</ul>' +
+      '<p class="gcstars">' + starRule(cfg) + '</p>' +
+      '<div class="row"><button class="btn" id="ok">Start</button></div></div>');
     $('#ok').onclick = closeModal;
   }
 
@@ -638,14 +663,17 @@
     const b = G.b, g = G.cfg.goals, ch = [];
     const plain = b.rules.length === 1 && b.rules[0].t === 'sum' && b.rules[0].n === 10;   // the usual rule needs no badge
     if (!plain) ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
-    if (g.gems) ch.push('<span class="chip' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + '</span>');
-    if (g.score) ch.push('<span class="chip' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
-    if (g.clear) { const n = b.cells.filter(x => !x.c).length; ch.push('<span class="chip' + (!n ? ' done' : '') + '">🧹 Clear ' + n + '</span>'); }
-    if (g.nums) ch.push('<span class="chip' + (b.numsCleared >= g.nums ? ' done' : '') + (bumpKey === 'nums' ? ' bump' : '') + '">Numbers ' + Math.min(b.numsCleared, g.nums) + '/' + g.nums + '</span>');
-    if (g.rows) ch.push('<span class="chip' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
+    const gl = !G.cfg.endless && (g.gems || g.score || g.clear || g.nums || g.rows);
+    if (gl) ch.push('<span class="glabel">🎯 Goal</span>');
+    if (g.gems) ch.push('<span class="chip goal' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + ' gems</span>');
+    if (g.score) ch.push('<span class="chip goal' + (b.score >= g.score ? ' done' : '') + '">Score ' + Math.min(b.score, g.score) + '/' + g.score + '</span>');
+    if (g.clear) { const n = b.cells.filter(x => !x.c).length; ch.push('<span class="chip goal' + (!n ? ' done' : '') + '">Clear all · ' + n + ' left</span>'); }
+    if (g.nums) ch.push('<span class="chip goal' + (b.numsCleared >= g.nums ? ' done' : '') + (bumpKey === 'nums' ? ' bump' : '') + '">Numbers ' + Math.min(b.numsCleared, g.nums) + '/' + g.nums + '</span>');
+    if (g.rows) ch.push('<span class="chip goal' + (b.rowsCleared >= g.rows ? ' done' : '') + (bumpKey === 'rows' ? ' bump' : '') + '">Rows ' + Math.min(b.rowsCleared, g.rows) + '/' + g.rows + '</span>');
     if (G.cfg.timer) { const t = Math.max(0, G.time); ch.push('<span class="chip"' + (t <= 20 ? ' style="color:var(--coral)"' : '') + '>⏱ ' + Math.floor(t / 60) + ':' + pad(t % 60) + '</span>'); }
     const EVN = curEvent(); ch.push('<span class="chip evc" id="evchip" title="' + EVN.name + '"><em class="si">' + EVN.icon + '</em><b>' + S.ev.n + '</b></span>');
     $('#goals').innerHTML = ch.join('');
+    $('#goals').onclick = e => { if (e.target.closest('.goal, .glabel') && !G.over) goalCard(G.cfg); };
     $('#score').textContent = b.score;
     drawDigits();
     const sg = $('#stg'); if (sg) { sg.textContent = G.refills ? 'Stage ' + (G.refills + 1) : ''; if (bumpKey === 'stage') { sg.classList.remove('bump'); void sg.offsetWidth; sg.classList.add('bump'); } }
@@ -885,11 +913,13 @@
     }
     save(); if (earned) award(earned);
     checkAwards(stamped ? 2200 : 900);
-    const info = '<div class="stars">' + starStr(stars) + '</div><p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
+    const goalOk = cfg.endless ? '' : '<p class="goalok">🎯 Goal reached: ' + goalShort(cfg).replace(/^./, c => c.toLowerCase()) + '!' +
+      (stars < 3 ? '<br><small>For ' + (stars === 2 ? '3 stars' : 'more stars') + ', ' + (b.addsLeft >= Math.ceil(cfg.adds / 2) ? 'finish with more time on the clock' : 'win with ' + plural(Math.ceil(cfg.adds / 2), 'extra row') + ' unused') + '.</small>' : '') + '</p>';
+    const info = '<div class="stars">' + starStr(stars) + '</div>' + goalOk + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + plural(b.addsLeft, 'extra row') + ' to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
       (earned ? '<br>+' + earned + ' leaderboard points' : '') + (stamped ? '<br>💡 +3 hints for finishing the city' : '') + '</p>';
     if (stamped) return setTimeout(() => stampCeremony(cfg.chapter, title, info, next), 450);
     setTimeout(() => {
-      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + b.addsLeft + ' adds to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
+      modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + goalOk + streakMsg + '<p>Score ' + b.score + ' · ' + b.pairs + ' pairs · ' + plural(b.addsLeft, 'extra row') + ' to spare' + (G.refills ? ' · reached stage ' + (G.refills + 1) : '') +
         (earned ? '<br>+' + earned + ' leaderboard points' : '') +
         '</p>' +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');

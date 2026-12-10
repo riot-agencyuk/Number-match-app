@@ -385,6 +385,19 @@ h1,h2,h3,.num{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:
   @keyframes rot{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
   @media (prefers-reduced-motion:reduce){.rotate svg{animation:none}}
 }
+
+.glabel{align-self:center;font-family:Fredoka;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer}
+.chip.goal{border-color:var(--sun);cursor:pointer}
+.chip.goal.done{border-color:var(--ok)}
+.goalcard h2{margin:2px 0 12px}
+.gcgoal{display:flex;gap:12px;align-items:flex-start;text-align:left;background:color-mix(in srgb,var(--sun) 16%,var(--card));border:2px solid var(--sun);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.gcgoal>span{flex:none;width:32px;text-align:center;font-size:26px;line-height:1.1}
+.gcgoal b{display:block;font-family:Fredoka;font-size:21px;font-weight:600;line-height:1.15}
+.gcgoal small{display:block;color:var(--mut);font-size:14px;margin-top:3px}
+.gcrule{text-align:left;background:color-mix(in srgb,var(--teal) 12%,var(--card));border-radius:14px;padding:10px 14px;margin:0 0 10px;font-size:15px}
+.gcrule small{color:var(--mut)}
+.gcstars{font-size:13px;color:var(--mut);margin:8px 0 14px}
+.goalok{font-weight:700;color:var(--ok);margin:4px 0 8px}.goalok small{font-weight:600;color:var(--mut)}
 </style>
 </head>
 <body>

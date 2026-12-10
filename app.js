@@ -578,7 +578,29 @@
       '<div class="boardwrap" id="wrap"><div class="boardin"><div class="board" id="board"></div><svg class="links" id="links" aria-hidden="true"></svg></div></div>' +
       '<div class="bbar"><button class="btn alt" id="hint">Hint<span class="badge" id="hn"></span></button>' +
       '<button class="btn" id="add">Add rows<span class="badge" id="an"></span></button></div></div>';
-    $('#board').onclick = e => { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); };
+    // Taps are read on finger-lift from the point touched, not from 'click': a click is lost when the board
+    // redraws mid-tap (e.g. a row clearing just after a match) or when the finger lands in the gap between tiles.
+    const bd = $('#board'); let down = null;
+    bd.addEventListener('pointerdown', e => { down = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    bd.addEventListener('pointercancel', () => { down = null; });
+    bd.addEventListener('pointerup', e => {
+      if (!down || down.id !== e.pointerId) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+      if (moved > 14) return;   // a scroll, not a tap
+      const i = cellAt(e.clientX, e.clientY); if (i >= 0) tap(i);
+    });
+    bd.onclick = e => { if (e.detail === 0) { const c = e.target.closest('.cell'); if (c) tap(+c.dataset.i); } };   // keyboard
+    function cellAt(x, y) {
+      const el = document.elementFromPoint(x, y), c = el && el.closest('.cell');
+      if (c && bd.contains(c)) return +c.dataset.i;
+      if (el && el.closest('#modal, #pop, #adv')) return -1;
+      let best = -1, bestD = 12;   // in a gap or on an edge: take the nearest tile within 12px
+      for (const t of bd.children) {
+        const r = t.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = +t.dataset.i; }
+      }
+      return best;
+    }
     $('#hint').onclick = hint; $('#add').onclick = () => addRows();
     $('#info').onclick = () => { if (!G.over) help(G.b.rules, true); };
     $('#quit').onclick = () => {

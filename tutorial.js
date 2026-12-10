@@ -57,19 +57,19 @@
       { title: 'Gems and padlocks', text: 'Clear a gem tile to collect it. A padlocked tile opens when a tile next to it is cleared.',
         cells: () => { const [a, b] = P(5), f = filler(7, [a, b]); return [{ v: f[0] }, { v: a }, { v: b, g: 1 }, { v: f[1] }, { v: f[2] }, { v: f[3] }, { v: f[4], l: 1 }, { v: f[5] }, { v: f[6] }, { v: 4 }]; },
         run: async A => { await A.tap(1); await A.tap(2); await A.clear(1, 2, '+1 gem'); await A.unlock(6); } },
-      { title: 'Need help? Use a hint', text: 'You get free hints every day, and earn more by scoring. A hint lights up a pair you can match.',
+      { title: 'Need help? Use a hint', text: 'You get a free hint every day, and earn more by finishing cities and hard levels. A hint lights up a pair you can match.',
         btn: 'Hint', cells: () => { const [a, b] = P(6), f = filler(8, [a, b]); return [f[0], f[1], f[2], a, f[3], f[4], f[5], f[6], b, f[7]].map(v => ({ v })); },
         run: async A => { await A.press(); await A.glow(3, 8); await A.tap(3); await A.tap(8); await A.clear(3, 8, '+2'); } }
     ];
 
     // Shown in the general tutorial: the rule is different in later cities
     const DEMOS = [
-      [{ t: 'sum', n: 11 }, 5, 6, '5 + 6 = 11'], [{ t: 'diff', n: 3 }, 2, 5, '5 − 2 = 3'], [{ t: 'prod', n: 12 }, 3, 4, '3 × 4 = 12'],
+      [{ t: 'diff', n: 3 }, 2, 5, '5 − 2 = 3'], [{ t: 'prod', n: 12 }, 3, 4, '3 × 4 = 12'],
       [{ t: 'mult', n: 3 }, 4, 5, '4 + 5 = 9, a multiple of 3'], [{ t: 'double' }, 6, 3, '6 is double 3']
     ];
     const demoCells = (r, a, b) => { const fit = (x, y) => x === y || matches(r, x, y), f = filler(8, [a, b], fit); return [f[0], a, b, f[1], f[2], f[3], f[4], f[5], f[6], f[7]].map(v => ({ v })); };
     if (general) STEPS.splice(2, 0, {
-      title: 'The rule changes as you travel', text: 'Later cities use new rules: other sums, differences, times tables, multiples and doubles. Always check the blue badge before you start!',
+      title: 'The rule changes as you travel', text: 'In World Tour II, new rules join “sum to 10”: differences, times tables, multiples and doubles. Always check the blue badge before you start!',
       cells: () => demoCells(DEMOS[0][0], DEMOS[0][1], DEMOS[0][2]), badge: T.rulesLabel([DEMOS[0][0]]),
       run: async A => {
         for (let k = 0; k < DEMOS.length; k++) {

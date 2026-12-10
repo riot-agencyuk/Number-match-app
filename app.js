@@ -188,10 +188,10 @@
   function closeModal() { const m = $('#modal'); if (m) m.remove(); }
   const RULES = '<ol class="rules">' +
     '<li>Tap two numbers that are <b>equal</b> (7 and 7) or that fit the <b>level’s rule</b>, shown in the blue badge at the top of every level.</li>' +
-    '<li>Early levels: the pair must <b>add up to 10</b> (3 and 7). Later cities change the rule: other sums (like 11 or 13), <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
+    '<li>Pairs that <b>add up to 10</b> (3 and 7) are the heart of Tenfold. In World Tour II, levels bring a new maths rule: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
-    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway. You only get a few.</li>' +
+    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few.</li>' +
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
     '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
@@ -509,7 +509,7 @@
   function hardCard(cfg) {
     const g = cfg.goals, C = CH(cfg.chapter), first = !S.stars[cfg.id];
     const goal = g.gems ? 'Collect ' + g.gems + ' gems' : g.score ? 'Score ' + g.score + ' points' : g.clear ? 'Clear every number' : g.nums ? 'Clear ' + g.nums + ' numbers' : 'Clear ' + g.rows + ' rows';
-    const bits = g.score ? ['🎯 Big target: ' + goal, '➕ ' + plural(cfg.adds, 'extra row') + ' to keep you going'] : ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add'];
+    const bits = g.score ? ['🎯 Big target: ' + goal, '➕ ' + plural(cfg.adds, 'extra row') + ' to keep you going'] : ['🎯 Bigger goal: ' + goal, '➕ Only ' + plural(cfg.adds, 'extra row') + ' to add']; bits.push('🚫 Rows can only be added when no pairs are left');
     if (cfg.locks) bits.push('🔒 More padlocked tiles');
     if (cfg.timer) bits.push('⏱ ' + Math.floor(cfg.timer / 60) + ':' + pad(cfg.timer % 60) + ' on the clock');
     modal('<div class="hardcard"><small>' + esc(cfg.title) + '</small><div class="hardi"><span>🔥</span></div><h2>Hard level!</h2>' +
@@ -770,13 +770,16 @@
       // A pair is still on the board (often far apart, or hidden among padlocks). Offer to show it for free, or add rows anyway.
       beep(160, .12, 'triangle'); buzz('bad');
       const nh = G.hints + dailyHintsLeft();
-      modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>A pair is left</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. It can be hard to spot, especially around padlocks.</p>' +
+      const hard = G.cfg.hard;   // hard levels: no adding rows while a pair is still on the board
+      modal('<button class="mclose" id="mx" aria-label="Close">✕</button><h2>A pair is left</h2><p>' + (left.length === 1 ? 'One pair is left' : left.length + ' pairs are left') + ' on the board. ' +
+        (hard ? '<b>Hard level:</b> you can only add rows once no pairs are left.' : 'It can be hard to spot, especially around padlocks.') + '</p>' +
         '<div class="stack">' + (nh ? '<button class="btn" id="show">💡 Use a hint (' + nh + ' left)</button>'
           : adsLeft() ? '<button class="btn" id="watch">▶ Watch an ad for a hint</button>' : '') +
-        '<button class="btn alt" id="anyway">Add rows anyway</button></div>', () => {});
+        (hard ? '<button class="btn alt" id="ok">Keep looking</button>' : '<button class="btn alt" id="anyway">Add rows anyway</button>') + '</div>', () => {});
       if (nh) $('#show').onclick = () => { closeModal(); hint(); };
       else if ($('#watch')) $('#watch').onclick = () => { closeModal(); adHint(); };
-      $('#anyway').onclick = () => { closeModal(); addRows(true); };
+      if (hard) $('#ok').onclick = closeModal;
+      else $('#anyway').onclick = () => { closeModal(); addRows(true); };
       $('#mx').onclick = closeModal;
       return;
     }

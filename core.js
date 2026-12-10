@@ -18,25 +18,25 @@
   }
 
   // ---------- World tour ----------
-  // mech: target sum, locks (padlocked tiles), timer, varying target
+  // mech: locks (padlocked tiles), timer, lean (fewer extra rows). Tour I pairs always add up to 10.
   const CHAPTERS = [
     { name: 'Lisbon', country: 'Portugal', hue: '#e8553d', mech: {}, intro: 'Match equal numbers or pairs that add up to 10.' },
     { name: 'Marrakesh', country: 'Morocco', hue: '#d9822b', mech: {}, intro: 'Gems hide under tiles. Clear them to collect.' },
     { name: 'Cairo', country: 'Egypt', hue: '#c9a227', mech: { locks: 1 }, intro: 'Padlocked tiles open when a neighbour is cleared.' },
-    { name: 'Istanbul', country: 'Türkiye', hue: '#2a9d8f', mech: { target: 11 }, intro: 'New sum! Pairs must add up to 11 here.' },
+    { name: 'Istanbul', country: 'Türkiye', hue: '#2a9d8f', mech: { lean: 1 }, intro: 'Busy bazaar: fewer extra rows, so plan your pairs.' },
     { name: 'Mumbai', country: 'India', hue: '#e76f51', mech: { timer: 1 }, intro: 'Beat the clock. Fast matches build combos.' },
     { name: 'Kathmandu', country: 'Nepal', hue: '#577590', mech: { locks: 1, lean: 1 }, intro: 'Thin air: fewer extra rows.' },
-    { name: 'Bangkok', country: 'Thailand', hue: '#f4a261', mech: { target: 12 }, intro: 'Pairs add up to 12: 3+9, 4+8, 5+7.' },
+    { name: 'Bangkok', country: 'Thailand', hue: '#f4a261', mech: { timer: 1, lean: 1 }, intro: 'Street-market rush: a clock and fewer extra rows.' },
     { name: 'Tokyo', country: 'Japan', hue: '#d62839', mech: { locks: 2 }, intro: 'Heavy locks. Plan which neighbour to clear.' },
     { name: 'Sydney', country: 'Australia', hue: '#118ab2', mech: { timer: 1, locks: 1 }, intro: 'Locks and a clock together.' },
-    { name: 'Rio de Janeiro', country: 'Brazil', hue: '#06a77d', mech: { target: 9 }, intro: 'Pairs add up to 9: 1+8, 2+7, 3+6, 4+5.' },
-    { name: 'Mexico City', country: 'Mexico', hue: '#bc4b51', mech: { timer: 1, target: 11 }, intro: 'Sum to 11 against the clock.' },
-    { name: 'New York', country: 'USA', hue: '#3d5a80', mech: { vary: 1, locks: 1 }, intro: 'The target changes every level. Read it first!' },
+    { name: 'Rio de Janeiro', country: 'Brazil', hue: '#06a77d', mech: { timer: 1, locks: 1 }, intro: 'Carnival pace: padlocks against the clock.' },
+    { name: 'Mexico City', country: 'Mexico', hue: '#bc4b51', mech: { timer: 1, locks: 2 }, intro: 'Heavy locks against the clock.' },
+    { name: 'New York', country: 'USA', hue: '#3d5a80', mech: { locks: 2, lean: 1 }, intro: 'The big city: heavy locks and fewer extra rows.' },
     { name: 'Reykjavík', country: 'Iceland', hue: '#4ea8de', mech: { locks: 2, lean: 2 }, intro: 'Frozen: many locks, very few extra rows.' },
-    { name: 'Cape Town', country: 'South Africa', hue: '#ee6c4d', mech: { vary: 1, timer: 1, locks: 1 }, intro: 'Everything at once.' },
-    { name: 'Antarctica', country: 'The Ice', hue: '#7fb7be', mech: { vary: 1, timer: 1, locks: 2, lean: 2 }, intro: 'The final expedition. Only masters return.' },
+    { name: 'Cape Town', country: 'South Africa', hue: '#ee6c4d', mech: { timer: 1, locks: 2, lean: 1 }, intro: 'Everything at once.' },
+    { name: 'Antarctica', country: 'The Ice', hue: '#7fb7be', mech: { timer: 1, locks: 2, lean: 2 }, intro: 'The final expedition. Only masters return.' },
     // ----- World Tour II: every level has its own maths rule -----
-    { tour: 2, name: 'Dublin', country: 'Ireland', hue: '#2f9e6a', mech: { fam: ['sum'] }, intro: 'Tour II begins! Every level has its own maths rule. Here: new sums from 11 to 15.' },
+    { tour: 2, name: 'Dublin', country: 'Ireland', hue: '#2f9e6a', mech: { fam: ['double'] }, intro: 'Tour II begins! Every level has its own maths rule. First up, doubles: one number is twice the other, like 3 and 6.' },
     { tour: 2, name: 'Paris', country: 'France', hue: '#3d5a80', mech: { fam: ['diff'] }, intro: 'Differences: match numbers that are a set distance apart, like 2 and 5 (differ by 3).' },
     { tour: 2, name: 'Rome', country: 'Italy', hue: '#c1666b', mech: { fam: ['sum', 'diff'], locks: 1 }, intro: 'Sums one level, differences the next. Mind the padlocks.' },
     { tour: 2, name: 'Athens', country: 'Greece', hue: '#4ea8de', mech: { fam: ['diff'], timer: 1 }, intro: 'Bigger differences against the clock.' },
@@ -90,7 +90,7 @@
   // ---------- Maths rules ----------
   // A pair always matches if the numbers are equal; otherwise it must satisfy one of the level's rules.
   const RULES = {
-    sum: { ok: (r, a, b) => a + b === r.n, label: r => 'sum to ' + r.n, picks: [11, 12, 13, 14, 15, 9, 8] },
+    sum: { ok: (r, a, b) => a + b === r.n, label: r => 'sum to ' + r.n, picks: [10] },   // Tenfold: sums are always 10,
     diff: { ok: (r, a, b) => Math.abs(a - b) === r.n, label: r => 'differ by ' + r.n, picks: [1, 2, 3, 4, 5, 6] },
     prod: { ok: (r, a, b) => a * b === r.n, label: r => 'multiply to ' + r.n, picks: [12, 18, 24, 8, 6, 36, 16] },
     mult: { ok: (r, a, b) => (a + b) % r.n === 0, label: r => 'sum is a multiple of ' + r.n, picks: [3, 4, 5, 6, 7] },
@@ -110,7 +110,7 @@
     const one = (fam) => {
       const P = RULES[fam].picks;
       // harder picks (later in the list) unlock as difficulty rises
-      const span = Math.max(2, Math.ceil(P.length * (0.45 + t * 0.55)));
+      const span = Math.min(P.length, Math.max(2, Math.ceil(P.length * (0.45 + t * 0.55))));
       return { t: fam, n: P[(lv * 3 + Math.floor(rng() * span)) % span] };
     };
     let fam = m.fam.length > 1 ? m.fam[lv % m.fam.length] : m.fam[0];
@@ -119,7 +119,7 @@
     if (m.two) {
       let f2 = famPick(), guard = 0, r2 = one(f2);
       while (guard++ < 10 && (f2 === fam && r2.n === rules[0].n)) { f2 = famPick(); r2 = one(f2); }
-      rules.push(r2);
+      if (!(r2.t === rules[0].t && r2.n === rules[0].n)) rules.push(r2);
     }
     return rules;
   }
@@ -138,7 +138,6 @@
     let adds = Math.max(2, 5 - Math.floor(d / 40) - (m.lean || 0));
     const kind = (ch === 0 && lv === 1) ? 'gems' : PATTERN[lv];
     let target = m.target || 10;
-    if (m.vary) target = [10, 11, 12, 9, 11][(lv + ch) % 5];
     const rules = m.fam ? pickRules(m, ch, lv, t) : [{ t: 'sum', n: target }];
     const goals = {};
     const gemN = Math.round(4 + t * 10);
@@ -181,8 +180,7 @@
   function dailyConfig(dateStr) {
     const dt = new Date(dateStr + 'T12:00:00');
     const wd = (dt.getDay() + 6) % 7; // 0=Mon
-    const rng = mulberry32(hashStr('daily:' + dateStr));
-    const target = wd >= 4 ? [9, 11, 12][Math.floor(rng() * 3)] : 10;
+    const target = 10;
     return {
       id: 'daily-' + dateStr, daily: dateStr, title: 'Daily · ' + dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
       seed: hashStr('daily:' + dateStr), rows: 4, target,

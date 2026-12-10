@@ -545,7 +545,7 @@
       S.seen['ch' + cfg.chapter] = 1; save();
       modal('<small>' + (C.tour === 3 ? 'Expedition ' + C.exp : 'Stop ' + (cfg.chapter % T.TOUR1 + 1)) + ' · ' + C.country + '</small><h2>Welcome to ' + C.name + '</h2><p>' + C.intro + '</p>' +
         goalList(cfg).map(x => '<div class="gcgoal"><span>🎯</span><div><b>Level 1 goal: ' + x.s + '</b><small>' + x.d + '</small></div></div>').join('') +
-        '<p class="gcstars">' + starRule(cfg) + '</p><div class="row"><button class="btn" id="ok">Let’s go</button></div>');
+        starRule(cfg) + '<div class="row"><button class="btn" id="ok">Let’s go</button></div>');
       $('#ok').onclick = () => startGame(cfg, null, true);
       return;
     }
@@ -637,7 +637,10 @@
     return L;
   }
   const goalShort = cfg => goalList(cfg).map(x => x.s).join(' and ');
-  const starRule = cfg => { const k = Math.ceil(cfg.adds / 2); return '★★★ win with ' + plural(k, 'extra row') + ' unused · ★★ with 1 unused · ★ any win'; };
+  // How stars are won, one line each: three, two, one.
+  const starRule = cfg => { const k = Math.ceil(cfg.adds / 2);
+    return '<ul class="gcstars"><li><b>★★★</b>Win with ' + plural(k, 'extra row') + ' unused' + (cfg.timer ? ' and time to spare' : '') + '</li>' +
+      '<li><b>★★</b>Win with 1 extra row unused</li><li><b>★</b>Any win</li></ul>'; };
   // Shown over the board before a level starts: the goal, how to reach it, and (Tour II) the level's rule.
   function goalCard(cfg) {
     const L = goalList(cfg), two = cfg.tour >= 2 && cfg.rules;
@@ -648,7 +651,7 @@
     modal('<div class="goalcard"><small>' + esc(cfg.title) + (cfg.boss ? ' · Boss' : '') + '</small><h2>Your goal</h2>' +
       L.map(x => '<div class="gcgoal"><span>🎯</span><div><b>' + x.s + '</b><small>' + x.d + '</small></div></div>').join('') +
       rule + '<ul class="hardl">' + extra.map(b => '<li>' + b + '</li>').join('') + '</ul>' +
-      '<p class="gcstars">' + starRule(cfg) + '</p>' +
+      starRule(cfg) +
       '<div class="row"><button class="btn" id="ok">Start</button></div></div>');
     $('#ok').onclick = closeModal;
   }
